@@ -10,6 +10,7 @@ import { WorkflowInbox } from '../../components/hierarchy/WorkflowInbox';
 import { MockLocationIcon } from './MockLocationIcon';
 import { MonthlyAttendanceDetails, CompleteLogDetails } from './AttendanceDetails';
 import { AttendanceMatrix } from './AttendanceMatrix';
+import { LeaveAllowanceGrid } from './LeaveAllowanceGrid';
 import { IndividualAttendanceMatrix } from './IndividualAttendanceMatrix';
 import { AttendanceLeaveCharts } from './AttendanceLeaveCharts';
 import { exportAttendancePdf } from './attendancePdfExport';
@@ -21,6 +22,10 @@ import { Avatar } from '../../components/ui/Avatar';
 import { Button } from '../../components/ui/Button';
 import { attendanceDay, currentPresence, displayFields, profileImage } from '../employees/EmployeesPage/directoryData';
 import { dateKey, recordDate, hasPunch, monthDates, dayLedger, formatMinutes, csvText } from './attendanceLedger';
+import { companyCalendarApi } from '../../lib/companyCalendarApi';
+import { eligibleFor } from '../../lib/leavePolicy';
+import { canUsePage } from '../../../shared/dashboardAccess.mjs';
+import { leaveDates, normalizeLeaveDate, shortCodeOf } from '../leave/leaveCalendarData';
 import './AttendancePage.scss';
 
 const CalendarData = createContext({});
@@ -44,8 +49,8 @@ const shown = value => value == null || value === '' ? 'Not recorded' : String(v
 function RawFields({ record }) {
   return <dl className="attendance-details">{displayFields(record).map(([key, value]) => <div key={key}><dt>{key.replace(/_/g, ' ')}</dt><dd>{value && typeof value === 'object' ? JSON.stringify(value) : shown(value)}</dd></div>)}</dl>;
 }
-export function AttendancePage({ currentUser, api, todaysAttendance, onPunchAttendance, onShowToast }) {
-  const cacheScope = JSON.stringify([api.getAuthToken?.(), currentUser?.company_id, currentUser?.userid || currentUser?.user_id, currentUser?.role]);
+export function AttendancePage({ currentUser, api, onShowToast, reportMode = false, teamMatrixOnly = false, refreshVersion = 0 }) {
+  const cacheScope = JSON.stringify([api.getAuthToken?.(), currentUser?.company_id, currentUser?.userid || currentUser?.user_id, currentUser?.role, reportMode]);
   const cached = readAttendanceSnapshot(cacheScope);
   const today = attendanceDay();
   const todayDate = new Date(`${today}T12:00:00`);
@@ -53,6 +58,7 @@ export function AttendancePage({ currentUser, api, todaysAttendance, onPunchAtte
   const [month, setMonth] = useState(new Date(todayDate.getFullYear(), todayDate.getMonth(), 1));
   const [selectedDate, setSelectedDate] = useState(today);
   const [view, setView] = useState(attendanceViews[0].id);
+  const [matrixView, setMatrixView] = useState(attendanceViews[0].id);
   const [search, setSearch] = useState('');
   const [department, setDepartment] = useState('');
   const [employeeId, setEmployeeId] = useState('');
@@ -61,12 +67,15 @@ export function AttendancePage({ currentUser, api, todaysAttendance, onPunchAtte
   const [attendance, setAttendance] = useState(() => cached?.attendance || {});
   const [leaves, setLeaves] = useState(() => cached?.leaves || []);
   const [schedule, setSchedule] = useState(() => cached?.schedule || null);
+  const [leavePolicy, setLeavePolicy] = useState(null);
+  const readLeavePolicy = teamMatrixOnly && canUsePage(currentUser, 'company-calendar');
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(!cached);
   const [selectedMetric, setSelectedMetric] = useState(null);
   const [logPage, setLogPage] = useState(1);
   const [exportingPdf, setExportingPdf] = useState(false);
   const generation = useRef(0);
+  const lastRefresh = useRef(refreshVersion);
   const preferredEmployee = useRef(employeeId);
   preferredEmployee.current = employeeId;
 
@@ -90,7 +99,7 @@ export function AttendancePage({ currentUser, api, todaysAttendance, onPunchAtte
     });
     const [peopleResult, leaveResult, scheduleResult] = await Promise.allSettled([
       directoryRequest,
-      api.getLeaves(undefined, { liveOnly: true }),
+      api.getLeaves(undefined, { liveOnly: true, allRecords: reportMode }),
       api.getAttendanceSchedule(),
     ]);
     if (id !== generation.current) return;
@@ -114,7 +123,7 @@ export function AttendancePage({ currentUser, api, todaysAttendance, onPunchAtte
         if (preferredIndex > next) [orderedPeople[next], orderedPeople[preferredIndex]] = [orderedPeople[preferredIndex], orderedPeople[next]];
         const person = orderedPeople[next++];
         try {
-          const result = await api.getAttendance(person.userid, undefined, { liveOnly: true });
+          const result = await api.getAttendance(person.userid, undefined, { liveOnly: true, allRecords: reportMode });
           records[person.userid] = result.data.filter(record => !(record.userid || record.user_id) || String(record.userid || record.user_id) === String(person.userid));
         } catch { records[person.userid] = null; }
         if (id === generation.current) setAttendance(previous => ({ ...previous, [person.userid]: records[person.userid] }));
@@ -126,9 +135,26 @@ export function AttendancePage({ currentUser, api, todaysAttendance, onPunchAtte
     const result = { employees: people, attendance: records, leaves: leaveResult.status === 'fulfilled' ? leaveResult.value.data : [], schedule: attendanceSchedule };
     if (!Object.keys(failures).length) saveAttendanceSnapshot(cacheScope, result);
     setEmployees(people); setAttendance(records); setLeaves(result.leaves); setErrors(failures); setLoading(false);
-  }, [api, cacheScope]);
+  }, [api, cacheScope, reportMode]);
 
-  useEffect(() => { load(); return () => { generation.current += 1; }; }, [load]);
+  useEffect(() => {
+    if (lastRefresh.current !== refreshVersion) clearAttendanceSnapshot();
+    lastRefresh.current = refreshVersion;
+    load();
+    return () => { generation.current += 1; };
+  }, [load, refreshVersion]);
+  useEffect(() => {
+    if (!readLeavePolicy) return;
+    let version = 0;
+    const refreshPolicy = () => {
+      const request = ++version;
+      companyCalendarApi.configuration().then(policy => { if (request === version) setLeavePolicy(policy); })
+        .catch(() => { if (request === version) setLeavePolicy(null); });
+    };
+    refreshPolicy();
+    window.addEventListener('focus', refreshPolicy);
+    return () => { version++; window.removeEventListener('focus', refreshPolicy); };
+  }, [readLeavePolicy, cacheScope, refreshVersion]);
   useEffect(() => {
     window.addEventListener('pulse-attendance-corrected', load);
     return () => window.removeEventListener('pulse-attendance-corrected', load);
@@ -142,6 +168,56 @@ export function AttendancePage({ currentUser, api, todaysAttendance, onPunchAtte
   const firstYear = Math.min(todayDate.getFullYear(), ...historyYears);
   const years = Array.from({length: Math.max(todayDate.getFullYear(), month.getFullYear()) - Math.min(firstYear, month.getFullYear()) + 1}, (_, i) => Math.min(firstYear, month.getFullYear()) + i);
   const dates = useMemo(() => monthDates(month), [month]);
+  const leaveSummary = useMemo(() => {
+    if (!teamMatrixOnly) return null;
+    const keyOf = value => String(value || '').trim().toLowerCase();
+    const types = [...(leavePolicy?.leaveTypes || []).filter(type => type.active !== false)];
+    const aliases = new Map();
+    for (const type of types) for (const alias of [type.id, type.code, type.name]) if (alias) aliases.set(keyOf(alias), type);
+    const counts = new Map();
+    const yearPrefix = `${month.getFullYear()}-`;
+    for (const leave of leaves) {
+      const name = String(leave.leave_type || 'Other leave').trim() || 'Other leave';
+      const key = keyOf(name);
+      if (!aliases.has(key)) {
+        const type = { id: `recorded:${key}`, name, recordedOnly: true };
+        types.push(type); aliases.set(key, type);
+      }
+      if (keyOf(leave.status) !== 'approved') continue;
+      const type = aliases.get(key);
+      const countKey = JSON.stringify([leave.userid || leave.user_id, type.id]);
+      const days = leaveDates(leave).filter(day => day.startsWith(yearPrefix));
+      if (!days.length) continue;
+      if (!counts.has(countKey)) counts.set(countKey, { days: new Set(), start: '', end: '' });
+      const entry = counts.get(countKey);
+      for (const day of days) entry.days.add(day);
+      const start = normalizeLeaveDate(leave.start_date || leave.startdate) || days[0];
+      const end = normalizeLeaveDate(leave.end_date || leave.enddate) || days.at(-1);
+      if (!entry.start || start < entry.start) entry.start = start;
+      if (!entry.end || end > entry.end) entry.end = end;
+    }
+    return {
+      columns: types.map(type => ({ id: type.id, title: type.name, code: shortCodeOf(type), color: /^#[0-9a-f]{6}$/i.test(type.color || '') ? type.color : undefined, dateRange: /maternity|paternity/i.test(type.name) }))
+        .sort((a, b) => Number(a.dateRange) - Number(b.dateRange)),
+      totalsFor(person) {
+        const assignment = leavePolicy?.assignments?.find(item => item.userid === person.userid);
+        const groups = (leavePolicy?.groups || []).filter(group => group.active !== false);
+        const group = groups.find(item => item.id === assignment?.group_id) || groups.find(item => item.assignment_mode === 'people'
+          ? item.userids?.includes(person.userid)
+          : item.teams?.some(team => [person.employment_type, person.department, person.type].includes(team)));
+        return Object.fromEntries(types.map(type => {
+          const override = assignment?.mode === 'custom' ? assignment.overrides?.[type.id] : undefined;
+          const eligible = type.recordedOnly ? undefined : override ? Boolean(override.enabled)
+            : assignment?.mode !== 'custom' && group?.leave_type_ids?.length ? group.leave_type_ids.includes(type.id)
+            : eligibleFor({ ...type, active: true }, person);
+          const entry = counts.get(JSON.stringify([person.userid, type.id]));
+          const allowance = eligible ? Number(override?.initial_days ?? type.initial_days ?? 0) : null;
+          const takenDates = [...(entry?.days || [])].filter(day => day <= today).sort();
+          return [type.id, { count: errors.leaves ? null : entry?.days.size || 0, takenDates, eligible, allowance, start: entry?.start, end: entry?.end }];
+        }));
+      },
+    };
+  }, [teamMatrixOnly, leavePolicy, leaves, month, errors.leaves, today]);
   const officeHolidays = useMemo(() => new Map(schedule?.officeHolidays?.map(holiday => [holiday.date, holiday.name])), [schedule]);
   const ledger = useMemo(() => Object.fromEntries(people.map(person => [person.userid, Object.fromEntries(dates.map(day => [day, dayLedger(attendance[person.userid] ?? null, leaves, person.userid, day, today, person.date_of_joining || person.joining_date || '')]))])), [people, dates, attendance, leaves, today]);
   const logs = people.flatMap(person => (attendance[person.userid] || []).filter(record => dates.includes(recordDate(record))).map(record => ({ ...record, employee: person }))).sort((a, b) => recordDate(b).localeCompare(recordDate(a)));
@@ -165,7 +241,10 @@ export function AttendancePage({ currentUser, api, todaysAttendance, onPunchAtte
   function moveMonth(offset) {
     changeMonth(new Date(month.getFullYear(), month.getMonth() + offset, 1));
   }
-  function openCell(person, day) { setEmployeeId(person.userid); setSelectedDate(day); setView('calendar'); setLogPage(1); }
+  function openCell(person, day) {
+    if (reportMode && view !== 'calendar') setMatrixView(view);
+    setEmployeeId(person.userid); setSelectedDate(day); setView('calendar'); setLogPage(1);
+  }
   function exportLedger() {
     const rows = [['Employee ID', 'Employee', 'Date', 'Recorded status', 'Punch in', 'Punch out', 'Reported hours', 'Leave data available']];
     people.forEach(person => dates.forEach(day => {
@@ -214,6 +293,53 @@ export function AttendancePage({ currentUser, api, todaysAttendance, onPunchAtte
       <Button size="sm" variant="fadeout" disabled={selectedDate === today} onClick={() => changeMonth(todayDate, today)}>Today</Button>
     </div>
   );
+  const teamMatrix = <TenantPanel
+    className="attendance-panel attendance-monthly-panel"
+    title={teamMatrixOnly ? 'Leave calendar' : 'Monthly Attendance & Leave Matrix'}
+    subtitle={teamMatrixOnly ? undefined : <>Comprehensive status record of daily punches and approved leaves · {dates.length} days / {people.length} employees</>}
+    controls={teamMatrixOnly ? undefined : periodControls}
+  >
+        {teamMatrixOnly && !contentLoading && !errors.people && Object.keys(errors).length > 0 && <p className="attendance-note" role="status">{Object.values(errors).join(' ')} <Button size="sm" variant="outline" onClick={() => { clearAttendanceSnapshot(); load(); }}>Retry</Button></p>}
+        {teamMatrixOnly && contentLoading ? <div className="tenant-empty" role="status">Loading leave calendar</div>
+          : teamMatrixOnly && errors.people ? <div className="tenant-empty" role="alert">{errors.people} <Button size="sm" variant="outline" onClick={load}>Retry</Button></div>
+          : teamMatrixOnly && !people.length ? <div className="tenant-empty">No employees to show.</div>
+          : leaveSummary ? (leaveSummary.columns.length ? <LeaveAllowanceGrid columns={leaveSummary.columns} rows={people.map(person => ({
+            id: person.userid,
+            headingClass: 'matrix-emp-row',
+            heading: <div className="matrix-emp-label"><strong>{nameOf(person)}</strong>{person.department && <div className="matrix-emp-meta"><small>{person.department}</small></div>}</div>,
+            leaveTotals: leaveSummary.totalsFor(person),
+          }))} /> : <div className="tenant-empty">No leave types available.</div>) :
+        <AttendanceMatrix
+          rowHeading="Employee"
+          officeHolidays={officeHolidays}
+          columns={dates.map(day => {
+            const date = new Date(day + 'T12:00:00');
+            return {
+              id: day,
+              label: Number(day.slice(8)),
+              weekday: date.toLocaleDateString('en', { weekday: 'short' }),
+              weekend: date.getDay() === 0 || date.getDay() === 6,
+            };
+          })}
+          rows={people.map(person => ({
+            id: person.userid,
+            personName: nameOf(person),
+            headingClass: 'matrix-emp-row',
+            heading: (
+              <Button variant="outline" wrapContent={false} layout="row" onClick={() => openCell(person, selectedDate)}>
+                <strong>{nameOf(person)}</strong>
+                {person.department && <div className="matrix-emp-meta"><small>{person.department}</small></div>}
+              </Button>
+            ),
+            days: dates,
+            workingDays: schedule?.workingDaysByUser?.[person.userid],
+            cells: dates.map(day => ledger[person.userid][day]),
+            unavailable: attendance[person.userid] === null,
+            onOpenDay: day => openCell(person, day),
+          }))}
+        />}
+      </TenantPanel>;
+
   const employeeDirectory = view !== 'matrix' && view !== 'charts' && <EmployeeDirectory employees={filteredPeople} totalCount={employees.length} selectedId={activeId} onSelect={person => { setEmployeeId(person.userid); setLogPage(1); }} loading={peopleLoading} error={errors.people || ''} onRefresh={load}
       subtitle="Select a person to view their attendance from joining."
       getStatus={person => !Object.prototype.hasOwnProperty.call(attendance, person.userid) ? 'Loading attendance' : attendance[person.userid] === null ? 'Unavailable' : currentPresence(attendance[person.userid] || [])}
@@ -225,8 +351,10 @@ export function AttendancePage({ currentUser, api, todaysAttendance, onPunchAtte
   setSearch('');
   setDepartment('');
 }} variant="outline" type="button" wrapContent={false}>Clear filters</Button>}</>} />;
-  return <main className="attendance-console">
-    <TenantHeader
+  if (teamMatrixOnly) return <section className="attendance-console attendance-person-content" aria-label="Leave calendar">{teamMatrix}</section>;
+  const Workspace = reportMode ? 'section' : 'main';
+  return <Workspace className="attendance-console" aria-label={reportMode ? 'Attendance report' : undefined}>
+    {!reportMode && <TenantHeader
         settings={{
           subheading: "WORKSPACE / ATTENDANCE",
           heading: "Attendance & Logs Console",
@@ -242,8 +370,8 @@ export function AttendancePage({ currentUser, api, todaysAttendance, onPunchAtte
           pdf: { onClick: exportPdf, icon: FileDown, loading: exportingPdf, disabled: exportDisabled, title: 'Download printable attendance report' },
           csv: { onClick: exportLedger, icon: Download, disabled: exportDisabled, title: 'Download attendance ledger as CSV' },
         }}
-      />
-    <Modal
+      />}
+    {!reportMode && <Modal
       isOpen={showWorkflow}
       onClose={() => setShowWorkflow(false)}
       title="Attendance corrections"
@@ -252,10 +380,15 @@ export function AttendancePage({ currentUser, api, todaysAttendance, onPunchAtte
       className="attendance-corrections-dialog"
     >
       <WorkflowInbox currentUser={currentUser} people={employees} requestKind="attendance" initialDate={selectedDate} />
-    </Modal>
+    </Modal>}
 
     <div className="attendance-view-controls">
-      <ViewTabs label="Attendance views" value={view} onChange={id => { setView(id); setLogPage(1); }} tabs={attendanceViews} />
+      <ViewTabs label="Attendance views" value={reportMode && view === 'calendar' ? matrixView : view} onChange={id => { setView(id); setLogPage(1); }} tabs={reportMode ? attendanceViews.slice(0, 2) : attendanceViews} />
+      {reportMode && <div className="reports-attendance-actions">
+        {view === 'calendar' && <Button size="sm" variant="fadeout" icon={ChevronLeft} onClick={() => setView(matrixView)}>Back to matrix</Button>}
+        <Button size="sm" variant="outline" icon={FileDown} loading={exportingPdf} disabled={exportDisabled} onClick={exportPdf}>Export PDF</Button>
+        <Button size="sm" variant="outline" icon={Download} disabled={exportDisabled} onClick={exportLedger}>Export CSV</Button>
+      </div>}
       {view !== 'matrix' && view !== 'individual' && periodControls}
     </div>
 
@@ -287,40 +420,7 @@ export function AttendancePage({ currentUser, api, todaysAttendance, onPunchAtte
     ) : errors.people ? <div className="attendance-empty">The employee directory is unavailable. Use Retry to load the ledger.</div> : !people.length ? <div className="attendance-empty">No employees match this selection.</div> : <>
     {view === 'charts' && <AttendanceLeaveCharts people={employees} dates={dates} ledger={ledger} month={month} />}
     {view === 'calendar' && <div className="attendance-calendar-layout workspace-grid"><TenantPanel className="attendance-calendar-panel" title={<>{people.length === 1 ? nameOf(people[0]) : 'Team attendance'}</>} subtitle={<>{month.toLocaleString('en-GB', { month: 'long', year: 'numeric' })}</>}><CalendarData.Provider value={summary}><UniversalCalendar size="sm" mode="single" required month={month} onMonthChange={changeMonth} selected={new Date(`${selectedDate}T12:00:00`)} onSelect={date => { if (date) setSelectedDate(dateKey(date)); }} weekStartsOn={1} hideNavigation showOutsideDays={false} components={{ DayButton: LedgerDay }} /></CalendarData.Provider><div className="attendance-legend"><span className="code-P">P: Punch recorded</span><span className="code-L">L: Recorded late</span><span className="code-A">A: Recorded absent</span><span className="code-LV">LV: Approved leave</span><span className="code-HD">HD: Half day</span><span>NR: No record</span><span>?: Unavailable</span></div></TenantPanel><TenantPanel className="attendance-day-detail" aria-live="polite" title="Day details" subtitle={<>{new Date(`${selectedDate}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · {selectedLogs.length} {selectedLogs.length === 1 ? 'record' : 'records'}</>}>{missing && <p className="attendance-note">Some employees' attendance is unavailable.</p>}{!selectedLogs.length && !selectedLeaves.length ? <div className="attendance-empty">{selectedDate > today ? 'No records for this upcoming date.' : 'No punch or approved leave records for this date.'}</div> : <div className="attendance-day-records">{selectedLogs.map((record, index) => <article key={`${record.employee.userid}-${record.id || index}`}><div className="attendance-day-person"><Avatar src={profileImage(record.employee)} name={nameOf(record.employee)} userid={record.employee.userid} size="sm" /><div><strong>{nameOf(record.employee)}</strong><small>{record.employee.designation || record.employee.department || 'Attendance record'} <MockLocationIcon record={record} /></small></div></div><div className="attendance-punches"><div className="attendance-punch-in"><span>Punch in</span><b>{shown(record.check_in_time || record.intime)} <MockLocationIcon record={record} phase="in" /></b></div><div className="attendance-punch-out"><span>Punch out</span><b>{shown(record.check_out_time || record.outtime)} <MockLocationIcon record={record} phase="out" /></b></div></div><p>{record.total_hours == null && record.totalhours == null || (record.total_hours ?? record.totalhours) === '' ? 'Hours not recorded' : `${shown(record.total_hours ?? record.totalhours)} reported hours`}</p>{record.check_in_distance != null && <p>Recorded distance: {record.check_in_distance} m</p>}{record.move_in_url && /^https?:\/\//i.test(record.move_in_url) && <a href={record.move_in_url} target="_blank" rel="noopener noreferrer">Open attendance capture</a>}<details><summary>Complete log details</summary><CompleteLogDetails record={record} /></details></article>)}{selectedLeaves.map((leave, index) => <article key={`leave-${leave.id || index}`}><strong>{nameOf(leave.employee)}</strong><span className="attendance-leave">Approved leave</span><p>{leave.leave_type || 'Leave'} / {leave.start_date || leave.startdate} to {leave.end_date || leave.enddate}</p></article>)}</div>}</TenantPanel></div>}
-    {view === 'matrix' && (
-      <TenantPanel className="attendance-panel attendance-monthly-panel" title={<>Monthly Attendance &amp; Leave Matrix</>} subtitle={<>Comprehensive status record of daily punches and approved leaves · {dates.length} days / {people.length} employees</>} controls={periodControls}>
-
-        <AttendanceMatrix
-          rowHeading="Employee"
-          officeHolidays={officeHolidays}
-          columns={dates.map(day => {
-            const date = new Date(day + 'T12:00:00');
-            return {
-              id: day,
-              label: Number(day.slice(8)),
-              weekday: date.toLocaleDateString('en', { weekday: 'short' }),
-              weekend: date.getDay() === 0 || date.getDay() === 6,
-            };
-          })}
-          rows={people.map(person => ({
-            id: person.userid,
-            personName: nameOf(person),
-            headingClass: 'matrix-emp-row',
-            heading: (
-              <Button variant="outline" wrapContent={false} layout="row" onClick={() => openCell(person, selectedDate)}>
-                <strong>{nameOf(person)}</strong>
-                {person.department && <div className="matrix-emp-meta"><small>{person.department}</small></div>}
-              </Button>
-            ),
-            days: dates,
-            workingDays: schedule?.workingDaysByUser?.[person.userid],
-            cells: dates.map(day => ledger[person.userid][day]),
-            unavailable: attendance[person.userid] === null,
-            onOpenDay: day => openCell(person, day),
-          }))}
-        />
-      </TenantPanel>
-    )}
+    {view === 'matrix' && teamMatrix}
     {view === 'logs' && <TenantPanel className="attendance-panel attendance-log-panel" title="Attendance logs" subtitle={`Punch activity for the selected month · ${logs.length} records`}>
 
       {!logs.length ? <div className="attendance-empty"><Fingerprint size={28} /><strong>No punch activity</strong><span>No attendance logs in this month.</span></div> : <>
@@ -347,7 +447,7 @@ export function AttendancePage({ currentUser, api, todaysAttendance, onPunchAtte
     </>}</SectionSkeleton>
     </div>{employeeDirectory}</div>
     )}
-  </main>;
+  </Workspace>;
 }
 
 export default AttendancePage;

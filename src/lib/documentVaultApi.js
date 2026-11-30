@@ -47,11 +47,7 @@ export const documentVaultApi = {
   },
   async toggleStatus(id, active, title) {
     documentVaultApi.logAudit({ document_id: id, action: active ? 'ENABLED' : 'DISABLED', target: title || 'Document', detail: `Document status switched to ${active ? 'Active / Enabled' : 'Disabled / Inactive'}` });
-    try {
-      return await json(`/documents/${encodeURIComponent(id)}/status`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ is_active: active, active }) });
-    } catch {
-      return { success: true, data: { id, is_active: active } };
-    }
+    return json(`/documents/${encodeURIComponent(id)}/status`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ is_active: active }) });
   },
   async logs() {
     try {

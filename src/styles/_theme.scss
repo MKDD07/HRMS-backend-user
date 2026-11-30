@@ -1,0 +1,8 @@
+@use "variables" as *;
+
+:root {
+  @include emit-color-tokens;
+  @include emit-layout-tokens;
+}
+
+@include emit-responsive-tokens;

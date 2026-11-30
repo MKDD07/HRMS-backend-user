@@ -1,0 +1,58 @@
+.outlined-field {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+
+  > label { font-weight: var(--weight-medium); }
+  > p { margin: 0; font-size: var(--font-xs); }
+}
+
+.outlined-field__control {
+  position: relative;
+  min-width: 0;
+
+  > :is(input, select) {
+    --native-field-background: var(--color-surface);
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: var(--space-10);
+    padding-inline: var(--space-3);
+  }
+
+  > select {
+    appearance: none;
+    display: flex;
+    align-items: center;
+    padding-block: 0;
+    padding-inline-end: var(--space-9);
+
+    &::picker-icon { display: none; }
+  }
+
+  @supports (appearance: base-select) and (width: anchor-size(width)) {
+    > select::picker(select) {
+      box-sizing: border-box;
+      width: anchor-size(width);
+      min-width: anchor-size(width);
+      max-width: anchor-size(width);
+    }
+
+    option { white-space: normal; overflow-wrap: break-word; }
+  }
+
+  > svg {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: var(--space-3);
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  &--with-icon > :is(input, select) { padding-inline-start: var(--space-10); }
+
+  > .outlined-field__leading {
+    inset-inline: var(--space-3) auto;
+    color: var(--color-text-muted);
+  }
+}

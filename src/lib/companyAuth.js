@@ -9,7 +9,7 @@ export async function companyRequest(path, { token, ...options } = {}) {
       const endpoint = path.split('?')[0];
       throw new Error(`The connected company API does not support ${endpoint}. Restart the local application server, or deploy the updated company Worker if using a hosted API.`);
     }
-    throw new Error(body.message || 'Company sign-in service is unavailable.');
+    throw Object.assign(new Error(body.message || 'Company sign-in service is unavailable.'), { status: response.status });
   }
   return body.data;
 }

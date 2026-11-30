@@ -1,7 +1,6 @@
 @use '../../styles/floatingAction' as floating;
 @use "../../styles/variables" as *;
 @use "../../styles/color" as *;
-@use "./OverviewFilters";
 @use "sass:color";
 
 
@@ -74,8 +73,6 @@
 }
 
 .tenant-dashboard {
-  --td-line: #{$color-border};
-  --td-muted: #{$color-text-muted};
   color: $color-text-main;
   max-width: 1560px;
   margin: 0 auto;
@@ -325,7 +322,7 @@
   h2 {
     font-family: var(--heading-font-family, Inter, sans-serif);
     font-size: var(--font-sm, 14px);
-    font-weight: var(--weight-bold, 600);
+        font-weight: var(--weight-semibold, 500);
     letter-spacing: -0.015em;
   }
 }
@@ -427,15 +424,6 @@
   to {
     transform: rotate(360deg);
   }
-}
-
-@media (max-width: 1050px) {
-  .tenant-main-grid {
-    grid-template-columns: 1fr;
-  }
-
-
-
 }
 
 .tenant-main-grid {
@@ -2126,6 +2114,18 @@
   }
 }
 
+.overview-activity-grid {
+  > .card {
+    align-self: stretch;
+    margin: 0;
+  }
+
+  @media (min-width: 901px) {
+    > .card:first-child { grid-column: span 8; }
+    > .card:last-child { grid-column: span 4; }
+  }
+}
+
 .signin-activity {
   &__scroll {
     max-height: 300px;
@@ -2426,30 +2426,36 @@
   }
 }
 
-.overview-main-column {
-  grid-column: span 8;
-  display: grid;
-  min-width: 0;
-}
-
+.overview-main-column,
 .overview-side-column {
-  grid-column: span 4;
   display: grid;
+  align-content: start;
+  gap: var(--space-6, 24px);
   min-width: 0;
+
+  > .card { margin: 0; }
 }
 
-.overview-main-column > .overview-workforce-pair {
-  margin-top: 0;
+@media (min-width: 901px) {
+  .overview-main-column { grid-column: span 8; }
 
-  > .card {
-    grid-column: span 6;
+  .overview-side-column {
+    grid-column: span 4;
     align-self: stretch;
-
-    &:only-child { grid-column: 1 / -1; }
+    align-content: stretch;
   }
+}
 
-  @media (max-width: 900px) {
-    > .card { grid-column: 1 / -1; }
+.overview-payroll-panel.card {
+  margin: var(--space-6, 24px) 0 0;
+}
+
+.overview-top-grid,
+.overview-activity-grid {
+  --workspace-grid-gap: var(--space-6, 24px);
+
+  @media (max-width: 1200px) {
+    --workspace-grid-gap: var(--space-4-5, 18px);
   }
 }
 
@@ -2480,7 +2486,6 @@
 
   > .overview-attendance-banner {
     grid-column: 1 / -1;
-    margin-block: var(--space-3, 12px);
   }
 
   @media (max-width: 900px) {
@@ -2488,8 +2493,8 @@
     > .overview-top-notifications { grid-column: 1; }
   }
 
-  + .workspace-grid {
-    margin-top: 0;
+  + .overview-activity-grid {
+    margin-top: var(--workspace-grid-gap);
   }
 }
 
@@ -2571,10 +2576,6 @@
   padding: 15px 18px;
   border-bottom: 1px solid $color-border;
 
-  &:last-child {
-    border-bottom: 0;
-  }
-
   &.is-unread {
     background: #f8faff;
     border-left: 3px solid #6794d1;
@@ -2583,9 +2584,6 @@
 }
 
 .overview-row-copy {
-  flex: 1;
-  min-width: 0;
-
   strong {
     display: block;
     font-size: 12px;
@@ -2925,20 +2923,6 @@
   }
 }
 
-.overview-filters--compact {
-  padding: 16px 20px;
-
-  .overview-filter-fields {
-    padding: 0;
-  }
-
-  .overview-filter-reset {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 8px;
-  }
-}
-
 // A soft celebratory palette, distinct from the other overview panels.
 .tenant-main-grid .overview-side-column .card.tenant-panel.overview-card--celebrations {
   --overview-accent: #c792b1;
@@ -2993,42 +2977,45 @@
   overflow: hidden;
 }
 
-.tenant-dashboard .overview-filters.overview-filters--compact {
+.tenant-dashboard .overview-filters {
   display: flex;
   align-items: flex-end;
-  gap: 12px;
-  padding: 14px 16px;
-  margin-bottom: 16px;
-  background: $color-bg-subtle;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  margin: 0 0 var(--space-4);
 
   .overview-filter-fields {
     flex: 1;
-    padding: 0;
-    gap: 12px;
-  }
+    display: grid;
+    min-width: 0;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: end;
+    gap: var(--space-3);
 
-  .overview-filter-fields label {
-    gap: 5px;
-  }
-
-  .overview-filter-fields select,
-  .overview-filter-fields input {
-    height: 38px;
-    font-size: 12px;
+    &.has-custom-range { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   }
 
   .overview-filter-reset {
-    margin: 0;
+    display: flex;
     flex-shrink: 0;
+    align-items: center;
+    min-height: var(--space-10);
   }
 
-  @media(max-width: 600px) {
+  @media (max-width: 1100px) {
+    .overview-filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .overview-filter-fields.has-custom-range { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 700px) {
     flex-direction: column;
     align-items: stretch;
+    .overview-filter-fields.has-custom-range { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .overview-filter-reset { align-self: flex-end; min-height: 0; }
+  }
 
-    .overview-filter-reset {
-      justify-content: flex-end;
-    }
+  @media (max-width: 480px) {
+    .overview-filter-fields, .overview-filter-fields.has-custom-range { grid-template-columns: minmax(0, 1fr); }
   }
 }
 
@@ -3063,50 +3050,6 @@
   .tenant-dashboard .overview-filter-toggle.btn,
   .tenant-dashboard .overview-filter-toggle.btn>svg {
     transition: none;
-  }
-}
-
-.tenant-dashboard .overview-filters.overview-filters--compact .overview-filter-reset {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  align-self: center;
-}
-
-// Keep custom date fields balanced instead of leaving an incomplete row.
-.tenant-dashboard .overview-filters.overview-filters--compact {
-  align-items: flex-start;
-
-  .overview-filter-fields.has-custom-range {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) repeat(3, minmax(145px, .85fr));
-  }
-
-  .overview-filter-reset {
-    align-self: flex-start;
-    margin-top: 22px;
-  }
-
-  @media(max-width: 1150px) {
-    .overview-filter-fields.has-custom-range {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-
-  @media(max-width: 700px) {
-    .overview-filter-fields.has-custom-range {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media(max-width: 480px) {
-    .overview-filter-fields.has-custom-range {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .overview-filter-reset {
-      align-self: center;
-      margin-top: 0;
-    }
   }
 }
 
@@ -3236,11 +3179,6 @@
 
   .announcement-fab-badge {
     border-color: $color-primary;
-  }
-
-  &:hover:not(:disabled) {
-    background: $color-primary-dark;
-    border-color: $color-primary-dark;
   }
 }
 

@@ -14,21 +14,22 @@ const cards = [
   { icon: HeartHandshake, label: 'CULTURE', title: 'People first. Always.', detail: 'A workplace that feels like you.' }
 ];
 
+const tones = ['violet', 'blue', 'teal', 'amber', 'blue', 'violet', 'teal', 'rose'];
+
 export function LoginArt() {
   const root = useRef(null);
   useEffect(() => {
     const media = gsap.matchMedia();
     media.add('(min-width: 801px) and (prefers-reduced-motion: no-preference)', () => {
       const slides = [...root.current.querySelectorAll('.login-art-card')];
-      gsap.set(slides, { autoAlpha: 0, y: 32, rotation: 6, scale: 0.94 });
-      gsap.set(slides[0], { autoAlpha: 1, y: 0, rotation: -4, scale: 1 });
+      gsap.set(slides, { autoAlpha: 0, y: 10 });
+      gsap.set(slides[0], { autoAlpha: 1, y: 0 });
       const loop = gsap.timeline({ repeat: -1 });
       slides.forEach((slide, i) => {
         const next = slides[(i + 1) % slides.length];
         const at = i * 4 + 3.2;
-        loop.to(slide, { autoAlpha: 0, y: -30, rotation: -9, scale: 0.96, duration: 0.55, ease: 'power2.in' }, at)
-          .fromTo(next, { autoAlpha: 0, y: 32, rotation: 6, scale: 0.94 }, { autoAlpha: 1, y: 0, rotation: -4, scale: 1, duration: 0.8, ease: 'power3.out', immediateRender: false }, at)
-          .fromTo(next.querySelectorAll('.viz-mark'), { opacity: 0, y: 8 }, { opacity: 1, y: 0, stagger: 0.06, duration: 0.5, ease: 'power2.out', immediateRender: false }, at + 0.15);
+        loop.to(slide, { autoAlpha: 0, y: -6, duration: 0.25, ease: 'power2.in' }, at)
+          .fromTo(next, { autoAlpha: 0, y: 10 }, { autoAlpha: 1, y: 0, duration: 0.45, ease: 'power2.out', immediateRender: false }, at + 0.25);
       });
       const visibility = () => loop.paused(document.hidden);
       visibility();
@@ -39,9 +40,8 @@ export function LoginArt() {
   }, []);
   return <div className="login-art login-art-loop" ref={root}>
     <div aria-hidden="true">
-      <span className="login-orbit orbit-one" /><span className="login-orbit orbit-two" />
-      {cards.map(({ icon: Icon, label, title, detail }, index) => <div className="login-art-card" key={label}>
-        <div className="login-art-heading"><span><Icon size={17} />{label}</span><small>{String(index + 1).padStart(2, '0')} / 08</small></div>
+      {cards.map(({ icon: Icon, label, title, detail }, index) => <div className={`login-art-card login-art-card--${tones[index]}`} key={label}>
+        <div className="login-art-heading"><span><Icon size={17} />{label}</span></div>
         <strong>{title}</strong><p>{detail}</p>
         <LoginCardVisual index={index} />
       </div>)}

@@ -23,10 +23,9 @@ export function OverviewLoading() {
         {panel('Notifications', undefined, 120)}
       </div>
     </div>
-    <div className="workspace-grid">
-      <section className="overview-main-column" aria-label="Loading workforce analytics">
-        {panel('Headcount by department', 'How your active workforce is distributed', 180)}
-      </section>
+    <div className="workspace-grid overview-activity-grid">
+      {panel('Headcount by department', 'How your active workforce is distributed', 180)}
+      {panel("Today's sign-in activity", 'Login and logout events · India time', 180)}
     </div>
   </div>;
 }

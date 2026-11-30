@@ -1,70 +1,158 @@
-import { SectionSkeleton } from '../../components/ui/SectionSkeleton';
-import { CircleCheck as MiCircleCheck, Clock as MiClock, CircleX as MiCircleX, ChartNoAxesCombined as MiChartNoAxesCombined } from 'lucide-react';
-import { MetricOverview, MetricCard } from '../../components/ui/MetricOverview';
-import { WorkspaceFilters } from '../../components/ui/WorkspaceFilters';
-import { TenantHeader } from '../../components/ui/TenantHeader';
-import React, { useEffect, useMemo, useState } from 'react';
-import { Download, RefreshCw } from 'lucide-react';
+﻿import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowUpRight, Download, FileText, RefreshCw } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
-import { TALENT_COLLECTIONS } from '../../../shared/talentModel.mjs';
-import { talentApi, downloadTalentCsv } from '../../lib/talentApi';
-import '../talent/TalentWorkspace.scss';
-const REPORT_COLLECTIONS = Object.fromEntries(Object.entries(TALENT_COLLECTIONS).filter(([, config]) => !config.documentContent));
+import { MetricOverview, MetricCard } from '../../components/ui/MetricOverview';
+import { OutlinedField } from '../../components/ui/OutlinedField';
+import { SectionSkeleton } from '../../components/ui/SectionSkeleton';
+import { TenantHeader } from '../../components/ui/TenantHeader';
+import { TenantPanel } from '../../components/ui/TenantPanel';
+import { ViewTabs } from '../../components/ui/ViewTabs';
+import { WorkspaceFilters } from '../../components/ui/WorkspaceFilters';
+import { canUsePage } from '../../../shared/dashboardAccess.mjs';
+import { downloadTalentCsv } from '../../lib/talentApi';
+import { hrmsApi } from '../../lib/api';
+import { AttendancePage } from '../attendance/AttendancePage';
+import { loadReport, reportGroups } from './reportCatalog';
+import './ReportsPage.scss';
 
-export function ReportsPage({ currentUser }) {
-  const [collection, setCollection] = useState('jobs');
-  const [data, setData] = useState({}), [people, setPeople] = useState([]);
-  const [loading, setLoading] = useState(true), [error, setError] = useState(''), [refresh, setRefresh] = useState(0);
-  const [search, setSearch] = useState(''), [status, setStatus] = useState(''), [page, setPage] = useState(1);
-  const [from, setFrom] = useState(''), [to, setTo] = useState('');
+const PAGE_SIZE = 25;
+
+function ReportPreview({ report, currentUser, refresh, onRetry }) {
+  const [result, setResult] = useState(null);
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [page, setPage] = useState(1);
+  const financialAdmin = currentUser?.role === 'company_admin';
+  const fields = useMemo(() => report.fields.filter(field => !field.adminOnly || financialAdmin), [report.fields, financialAdmin]);
+  const statuses = fields.find(field => field.key === 'status')?.options || [];
+  const loading = result?.refresh !== refresh;
+  const data = loading ? null : result.data;
+  const error = loading ? '' : result.error;
+
   useEffect(() => {
-    let active = true; setLoading(true); setError('');
-    const keys = [...new Set([collection, ...REPORT_COLLECTIONS[collection].fields.filter(field => field.type === 'reference').map(field => field.collection)])];
-    Promise.all([...keys.map(key => talentApi.list(key)), talentApi.people()]).then(values => {
-      if (!active) return;
-      setData(Object.fromEntries(keys.map((key, index) => [key, values[index]]))); setPeople(values.at(-1));
-    }).catch(error => { if (active) setError(error.message); }).finally(() => { if (active) setLoading(false); });
+    let active = true;
+    loadReport(report, fields).then(data => {
+      if (active) setResult({ refresh, data });
+    }).catch(error => {
+      if (active) setResult({ refresh, error: error.message || 'The report could not be loaded.' });
+    });
     return () => { active = false; };
-  }, [refresh, collection]);
-  const invalidRange = from && to && from > to;
-  const datedRecords = useMemo(() => (data[collection] || []).filter(record => !invalidRange && (!from || (record.created_at || '').slice(0, 10) >= from) && (!to || (record.created_at || '').slice(0, 10) <= to)), [data, collection, from, to, invalidRange]);
-  const sourceConfig = TALENT_COLLECTIONS[collection];
-  const config = { ...sourceConfig, fields: sourceConfig.fields.filter(field => !field.adminOnly || currentUser?.role === 'company_admin') };
-  const statuses = config.fields.find(field => field.key === 'status')?.options || [];
-  useEffect(() => { setPage(1); }, [collection, search, status, from, to]);
+  }, [report, fields, refresh]);
+
+  const people = new Map();
+  for (const person of data?.people || []) {
+    const name = [person.first_name, person.last_name].filter(Boolean).join(' ') || person.name || person.username;
+    if (name && (person.userid || person.user_id)) people.set(person.userid || person.user_id, name);
+    if (name && person.employee_id) people.set(person.employee_id, name);
+  }
+  const references = Object.fromEntries(Object.entries(data?.references || {}).map(([id, rows]) => [id, new Map(rows.map(row => [row.id, row.title]))]));
+  const dateLength = report.month ? 7 : 10;
+  const invalidRange = Boolean(from && to && from > to);
+  const query = search.trim().toLowerCase();
   const displayValue = (record, field) => {
-    if (field.type === 'employee') { const person = people.find(person => (person.userid || person.user_id) === record[field.key]); return person ? [person.first_name, person.last_name].filter(Boolean).join(' ') || person.name || person.username : record[field.key] || ''; }
-    if (field.type === 'reference') return data[field.collection]?.find(item => item.id === record[field.key])?.title || '';
-    return record[field.key] ?? '';
+    const value = record[field.key];
+    if (field.type === 'employee') return people.get(value) || value || '';
+    if (field.type === 'reference') return references[field.collection]?.get(value) || '';
+    if (field.type === 'minor') return value == null ? '' : (Number(value) / 100).toFixed(2);
+    return value ?? '';
   };
-  const records = datedRecords.filter(record => (!status || record.status === status) && config.fields.map(field => displayValue(record, field)).join(' ').toLowerCase().includes(search.trim().toLowerCase()));
-  const statusCounts = statuses.map(value => [value, records.filter(record => record.status === value).length]);
-  const pages = Math.max(1, Math.ceil(records.length / 25)), currentPage = Math.min(page, pages);
-  const visible = records.slice((currentPage - 1) * 25, currentPage * 25);
+  const matches = invalidRange ? [] : (data?.records || []).filter(record => {
+    const start = (record[report.dateKey] || '').slice(0, dateLength);
+    const end = (record[report.endKey] || start).slice(0, dateLength);
+    return (!from || end >= from.slice(0, dateLength)) && (!to || Boolean(start && start <= to.slice(0, dateLength)))
+      && (!query || fields.some(field => String(displayValue(record, field)).toLowerCase().includes(query)));
+  });
+  const statusOptions = [...new Set([...statuses, ...(data?.records || []).map(record => record.status).filter(Boolean)])];
+  const records = status ? matches.filter(record => record.status === status) : matches;
+  const pages = Math.max(1, Math.ceil(records.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pages);
+  const offset = (currentPage - 1) * PAGE_SIZE;
+  const visibleFields = fields.filter(field => field.type !== 'textarea');
+  const changeFilter = setter => value => { setter(value); setPage(1); };
   const clearFilters = () => { setSearch(''); setStatus(''); setFrom(''); setTo(''); setPage(1); };
-  const exportCsv = () => downloadTalentCsv(`${collection}-report.csv`, [...config.fields.map(field => field.label), 'Created at', 'Updated at'], records.map(record => [...config.fields.map(field => displayValue(record, field)), record.created_at, record.updated_at]));
-  return <div className="talent-workspace">
-    <TenantHeader
-        settings={{
-          subheading: "COMPANY INSIGHTS",
-          heading: "Reports",
-          paragraph: "Review and export recorded recruitment, lifecycle, goals, assets, and learning data.",
-          refresh: { label: "Refresh reports" },
-          buttons: [
-            { id: 'action1', label: "Download CSV", variant: "colored" }
-          ]
-        }}
-        actions={{
-          refresh: { "icon": RefreshCw, "loading": loading, "onClick": () => setRefresh(value => value + 1) },
-          action1: { "icon": Download, "disabled": loading || !!error || !!invalidRange || !records.length, "onClick": exportCsv }
-        }}
-      />
-    {error && <div role="alert" className="talent-alert">{error}<Button variant="outline" size="sm" onClick={() => setRefresh(value => value + 1)}>Retry</Button></div>}
-    <section className="talent-panel"><div className="talent-editor-body"><div className="talent-form-grid"><label><span>Report</span><select value={collection} onChange={event => { setCollection(event.target.value); setStatus(''); setSearch(''); }}>{Object.entries(REPORT_COLLECTIONS).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}</select></label><div /><label><span>Created from</span><input type="date" value={from} onChange={event => setFrom(event.target.value)} /></label><label><span>Created through</span><input type="date" min={from || undefined} value={to} onChange={event => setTo(event.target.value)} /></label></div>{invalidRange && <p role="alert" className="talent-alert">The end date must be on or after the start date.</p>}</div></section>
-    <WorkspaceFilters search={search} onSearch={setSearch} status={status} onStatus={setStatus} statuses={statuses} active={!!search || !!status || !!from || !!to} onReset={clearFilters} />
-    <SectionSkeleton loading={loading}>{loading ? <section className="talent-panel talent-empty" role="status">Loading report data</section> : !error && <>
-      <MetricOverview loading={loading} aria-label="Report summary">{statusCounts.map(([status, count]) => <MetricCard key={status} label={status} icon={/completed|approved|hired|accepted|active|published/i.test(status) ? MiCircleCheck : /pending|draft|review|planned|submitted/i.test(status) ? MiClock : /rejected|cancelled|withdrawn|closed/i.test(status) ? MiCircleX : MiChartNoAxesCombined} value={count} caption={<>{records.length ? Math.round(count / records.length * 100) : 0}% of {records.length} records</>} />)}</MetricOverview>
-      <section className="talent-panel"><div className="talent-toolbar"><h2>{config.label}</h2><span>{records.length} records</span></div>{records.length ? <div className="talent-table-scroll"><table><thead><tr>{config.fields.filter(field => field.type !== 'textarea').map(field => <th key={field.key}>{field.label}</th>)}</tr></thead><tbody>{visible.map(record => <tr key={record.id}>{config.fields.filter(field => field.type !== 'textarea').map(field => <td key={field.key}>{displayValue(record, field) || ''}</td>)}</tr>)}</tbody></table></div> : <div className="talent-empty"><h3>No records for this report</h3><p>Adjust your filters or add records in the corresponding module.</p></div>}{records.length > 0 && <div className="talent-toolbar" aria-label="Report pagination"><span>{(currentPage - 1) * 25 + 1} - {Math.min(currentPage * 25, records.length)} of {records.length} records</span><div className="talent-actions"><Button variant="outline" size="sm" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous</Button><span>Page {currentPage} of {pages}</span><Button variant="outline" size="sm" disabled={currentPage === pages} onClick={() => setPage(currentPage + 1)}>Next</Button></div></div>}</section>
-    </>}</SectionSkeleton>
+  const auditDates = report.api ? ['created_at', 'updated_at'] : [];
+  const exportCsv = () => downloadTalentCsv(
+    report.id + '-report.csv',
+    [...fields.map(field => field.label), ...(report.api ? ['Created at', 'Updated at'] : [])],
+    records.map(record => [...fields.map(field => displayValue(record, field)), ...auditDates.map(key => record[key])]),
+  );
+
+  return <div className="report-detail">
+    <TenantPanel title={report.label} className="report-preview" subtitle={loading || error || invalidRange ? undefined : records.length.toLocaleString('en-IN') + (records.length === 1 ? ' matching record' : ' matching records')} controls={
+      <Button size="sm" variant="colored" icon={Download} disabled={loading || !records.length} onClick={exportCsv}>Download CSV</Button>
+    }>
+      <WorkspaceFilters search={search} onSearch={changeFilter(setSearch)} searchLabel="Search this report" active={Boolean(search || status || from || to)} onReset={clearFilters}>
+        <OutlinedField label={report.month ? 'From month' : report.api ? 'Created from' : 'From date'} type={report.month ? 'month' : 'date'} value={from} onChange={event => changeFilter(setFrom)(event.target.value)} />
+        <OutlinedField label={report.month ? 'Through month' : report.api ? 'Created through' : 'Through date'} type={report.month ? 'month' : 'date'} min={from || undefined} value={to} onChange={event => changeFilter(setTo)(event.target.value)} />
+        {statusOptions.length > 0 && <OutlinedField as="select" label="Status" value={status} onChange={event => changeFilter(setStatus)(event.target.value)}>
+          <option value="">All statuses</option>
+          {statusOptions.map(value => <option key={value}>{value}</option>)}
+        </OutlinedField>}
+      </WorkspaceFilters>
+      <SectionSkeleton loading={loading}>
+        {loading ? <div className="tenant-empty" role="status">Loading report data</div>
+          : error ? <div className="tenant-empty" role="alert">{error} <Button size="sm" variant="outline" onClick={onRetry}>Retry</Button></div>
+          : invalidRange ? <div className="tenant-empty" role="alert">The end of the range must be on or after the start.</div>
+          : !records.length ? <div className="tenant-empty">No records match this report.</div>
+          : <>
+            <div className="table-container report-table" role="region" aria-label={report.label + ' results'} tabIndex={0}>
+              <table className="table">
+                <thead><tr>{visibleFields.map(field => <th scope="col" key={field.key}>{field.label}</th>)}</tr></thead>
+                <tbody>{records.slice(offset, offset + PAGE_SIZE).map(record => <tr key={record[report.idKey || 'id']}>
+                  {visibleFields.map(field => <td key={field.key}>{displayValue(record, field)}</td>)}
+                </tr>)}</tbody>
+              </table>
+            </div>
+            {pages > 1 && <div className="tenant-panel-footer" role="group" aria-label="Report pagination">
+              <span>{offset + 1}–{Math.min(offset + PAGE_SIZE, records.length)} of {records.length}</span>
+              <div className="report-pagination">
+                <Button variant="outline" size="sm" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous</Button>
+                <span>Page {currentPage} of {pages}</span>
+                <Button variant="outline" size="sm" disabled={currentPage === pages} onClick={() => setPage(currentPage + 1)}>Next</Button>
+              </div>
+            </div>}
+          </>}
+      </SectionSkeleton>
+    </TenantPanel>
+    {!error && !invalidRange && (loading || matches.length > 0) && <MetricOverview loading={loading} aria-label="Report summary">
+      <MetricCard label="Matching records" icon={FileText} value={matches.length} caption="Within the date and search filters" onClick={status ? () => changeFilter(setStatus)('') : undefined} />
+      {statusOptions.map(value => <MetricCard key={value} label={value} icon={FileText} value={matches.filter(record => record.status === value).length} caption="Filter by status" aria-pressed={status === value} onClick={() => changeFilter(setStatus)(status === value ? '' : value)} />)}
+    </MetricOverview>}
+  </div>;
+}
+
+export function ReportsPage({ currentUser, onNavigate, onShowToast }) {
+  const groups = useMemo(() => reportGroups(currentUser), [currentUser]);
+  const [category, setCategory] = useState('workforce');
+  const [selected, setSelected] = useState({});
+  const [refresh, setRefresh] = useState(0);
+  const group = groups.find(item => item.id === category) || groups[0];
+  const report = group.reports.find(item => item.id === selected[group.id]) || group.reports[0];
+  const retry = () => setRefresh(value => value + 1);
+
+  return <div className="reports-workspace">
+    <TenantHeader settings={{
+      subheading: 'COMPANY INSIGHTS',
+      heading: 'Reports',
+      paragraph: 'Browse, filter, and export records across your workspace.',
+      refresh: { label: 'Refresh report' },
+      buttons: [{ id: 'analytics', label: 'HR Analytics', variant: 'outline', visible: Boolean(onNavigate && canUsePage(currentUser, 'hr-analytics')) }],
+    }} actions={{
+      refresh: { icon: RefreshCw, onClick: retry },
+      analytics: { icon: ArrowUpRight, onClick: () => onNavigate('hr-analytics') },
+    }} />
+    <ViewTabs variant="segmented-outline" label="Report categories" tabs={groups} value={group.id} onChange={setCategory} />
+    {group.reports.length > 1 && <ViewTabs
+      variant="segmented"
+      label={`${group.label} reports`}
+      tabs={group.reports}
+      value={report.id}
+      onChange={id => setSelected(current => ({ ...current, [group.id]: id }))}
+    />}
+    {report.id === 'attendance' || report.id === 'leave'
+      ? <AttendancePage key={report.id} reportMode teamMatrixOnly={report.id === 'leave'} api={hrmsApi} currentUser={currentUser} onShowToast={onShowToast} refreshVersion={refresh} />
+      : <ReportPreview key={report.id} report={report} currentUser={currentUser} refresh={refresh} onRetry={retry} />}
   </div>;
 }

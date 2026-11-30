@@ -54,7 +54,7 @@ export function routePages(path, method) {
   if (['/api/v1/create-user', '/api/v1/register', '/api/v1/update-user'].includes(path)) return ['employees'];
   if (path === '/api/v1/avatar' || path === '/api/v1/upload-avatar') return read ? DASHBOARD_PAGES.map(([id]) => id) : ['employees'];
   if (path === '/api/v1/get-attendance' && read) return ['dashboard', 'attendance', 'employees', 'reports'];
-  if (path === '/api/v1/attendance/schedule' && read) return ['attendance'];
+  if (path === '/api/v1/attendance/schedule' && read) return ['attendance', 'reports'];
   if (path === '/api/v1/get-leave' && read) return ['dashboard', 'attendance', 'leave', 'employees', 'reports'];
   if (['/api/v1/apply-leave', '/api/v1/review-leave'].includes(path)) return ['leave'];
   if (path === '/api/v1/attendance') return ['attendance'];

@@ -76,26 +76,23 @@ export function OverviewWorkspace({ data, loading, currentUser, onNavigate, onRe
         />
       )}
     </div>
+    <div className="workspace-grid overview-activity-grid">
+      <TenantPanel icon={Users} title="Headcount by department" subtitle="How your active workforce is distributed">
+        <DepartmentHeadcount data={data.departments} unavailable={unavailable(['people'])} />
+      </TenantPanel>
+      <SigninActivity currentUser={currentUser} />
+    </div>
     <div ref={columnsRef} className="workspace-grid">
       <section className="overview-main-column" aria-label="Workforce analytics">
-        <TenantPanel icon={Users} title="Headcount by department" subtitle="How your active workforce is distributed">
-          <DepartmentHeadcount data={data.departments} unavailable={unavailable(['people'])} />
-        </TenantPanel>
-        <div className="workspace-grid overview-workforce-pair">
-          {data.recruitment && <TenantPanel icon={BriefcaseBusiness} title="Hiring pipeline" subtitle={`${data.recruitment.positions} open positions · Current candidate stages`} controls={actions('recruitment', 'Recruitment')}>
-            <HiringPipeline stages={stages} positions={data.recruitment.positions} unavailable={unavailable(['talent'])} />
-          </TenantPanel>}
-          <TenantPanel icon={Users} title="Employee movements" subtitle={`${data.to.slice(0, 7)} · Recent joiners and exits`} controls={actions('employees', 'Directory')}>
-            {unavailable(['talent']) && <p className="overview-inline-error">Exit-plan data is unavailable; recorded employee dates are shown.</p>}
-            <EmployeeMovements people={workforce?.recent || []} />
-          </TenantPanel>
-        </div>
-        {payroll && <TenantPanel title="Payroll summary" subtitle={`${payroll.month} payroll cycle`} icon={CreditCard} controls={actions('payroll', 'Open payroll')}>
-          <PayrollSummary payroll={payroll} />
+        {data.recruitment && <TenantPanel icon={BriefcaseBusiness} title="Hiring pipeline" subtitle={`${data.recruitment.positions} open positions · Current candidate stages`} controls={actions('recruitment', 'Recruitment')}>
+          <HiringPipeline stages={stages} positions={data.recruitment.positions} unavailable={unavailable(['talent'])} />
         </TenantPanel>}
+        <TenantPanel icon={Users} title="Employee movements" subtitle={`${data.to.slice(0, 7)} · Recent joiners and exits`} controls={actions('employees', 'Directory')}>
+          {unavailable(['talent']) && <p className="overview-inline-error">Exit-plan data is unavailable; recorded employee dates are shown.</p>}
+          <EmployeeMovements people={workforce?.recent || []} />
+        </TenantPanel>
       </section>
       <aside className="overview-side-column" aria-label="Updates and actions">
-        <SigninActivity currentUser={currentUser} />
         <OverviewApprovals data={data} currentUser={currentUser} onChanged={onRefresh} onNavigate={onNavigate} />
         {data.lists.leaveThisWeek?.length > 0 && !unavailable(['leaves']) && <TenantPanel title="Who's on leave" subtitle={data.to === data.today ? 'Today and the rest of this week' : 'From selected day to the end of the week'} icon={CalendarDays} className="card--purple" controls={actions('leave', 'Leave')}>
           {sideList(data.lists.leaveThisWeek || [], 'No approved leave this week.', person => <article className="overview-list-row" key={person.id}><span className="overview-avatar" aria-hidden="true">{person.name?.split(' ').map(part => part[0]).slice(0, 2).join('')}</span><div className="overview-row-copy"><strong>{person.name}</strong><p>{person.detail}</p><small>{person.onToday ? 'On leave · ' : ''}{person.date} — {person.end_date}</small></div></article>)}
@@ -125,6 +122,11 @@ export function OverviewWorkspace({ data, loading, currentUser, onNavigate, onRe
         </TenantPanel>
       </aside>
     </div>
+    {payroll && (
+      <TenantPanel className="overview-payroll-panel" title="Payroll summary" subtitle={`${payroll.month} payroll cycle`} icon={CreditCard} controls={actions('payroll', 'Open payroll')}>
+        <PayrollSummary payroll={payroll} />
+      </TenantPanel>
+    )}
 
     {/* Fixed Floating Announcements Trigger on Bottom Right */}
     <aside className="announcement-floating-container" style={{display:"flex",gap:12}} aria-label="Quick workspace actions">

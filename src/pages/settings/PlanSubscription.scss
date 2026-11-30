@@ -48,7 +48,6 @@
   display: flex; flex-direction: column; margin: 0; min-width: 0;
   background: linear-gradient(155deg, var(--plan-tint) 0%, color-mix(in srgb, var(--plan-tint) 45%, #{$color-surface}) 55%, var(--plan-tint) 100%);
   > .card-head { min-height: 116px; background: transparent; align-items: flex-start; h3 { color: var(--plan-accent); } }
-  border-top: 3px solid var(--plan-accent, #6794d1);
   &.billing-plan--current { outline: 2px solid var(--plan-accent); outline-offset: -2px; }
 }
 .billing-plan-badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); border-radius: var(--radius-input); background: $color-surface; color: var(--plan-accent); font-size: var(--font-2xs); line-height: 1.5; white-space: nowrap; }

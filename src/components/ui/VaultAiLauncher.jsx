@@ -5,7 +5,7 @@ import { companyRequest } from '../../lib/companyAuth';
 import { conversationKey, newConversation, restoreConversation } from '../../lib/asterConversation.mjs';
 import { saveAsterLetter } from '../../lib/asterVaultLetter';
 import './VaultAiLauncher.scss';
-export function VaultAiLauncher({ currentUser, onStart }) {
+export function VaultAiLauncher({ currentUser, onStart, hideTrigger }) {
   const key = conversationKey(currentUser);
   const [people,setPeople] = useState([]), [employeeId,setEmployeeId] = useState('');
   useEffect(() => { let live=true; const load=()=>companyRequest('/documents/assistant/directory',{token:localStorage.getItem('pulse_hrms_token')}).then(value=>{if(live)setPeople(value);}).catch(()=>{}); load(); window.addEventListener('aster-vault-saved',load); return()=>{live=false;window.removeEventListener('aster-vault-saved',load);}; }, []);
@@ -47,7 +47,7 @@ export function VaultAiLauncher({ currentUser, onStart }) {
   }
   function read(text) { window.speechSynthesis?.cancel(); window.speechSynthesis?.speak(new SpeechSynthesisUtterance(text)); }
   return <div className="aster-chat-anchor" ref={anchor}>
-    <Button iconOnly icon={Sparkles} variant="colored" className={`aster-chat-trigger ${phase ? 'is-working' : ''}`} title="Aster AI" aria-label="Open Aster AI conversation" aria-expanded={open} aria-controls="aster-chat-panel" onClick={() => setOpen(value => !value)}/>
+    {!hideTrigger && <Button iconOnly icon={Sparkles} variant="colored" className={`aster-chat-trigger ${phase ? 'is-working' : ''}`} title="Aster AI" aria-label="Open Aster AI conversation" aria-expanded={open} aria-controls="aster-chat-panel" onClick={() => setOpen(value => !value)}/>}
     <section id="aster-chat-panel" className={`aster-chat-panel ${open ? 'is-open' : ''} ${phase ? 'is-generating' : ''}`} aria-label="Aster AI conversation" role="dialog" aria-hidden={!open} inert={!open} onKeyDown={e => { if(e.key === 'Escape') { e.stopPropagation(); hide(); } }}>
       <header><span className="aster-chat-avatar"><Sparkles size={21}/></span><div><strong>Aster AI</strong><small>{phase ? `${phase}…` : 'Your document assistant · 24-hour conversation'}</small></div><Button iconOnly size="sm" variant="fadeout" icon={RotateCcw} disabled={!!phase} title="Start a new conversation" aria-label="Start a new conversation" onClick={reset}/><Button iconOnly size="sm" variant="fadeout" icon={X} title="Hide chat — keep conversation" aria-label="Hide chat — keep conversation" onClick={hide}/></header>
       <label className="aster-chat-employee">Employee (optional for letters)<select value={employeeId} disabled={!!phase} onChange={e=>setEmployeeId(e.target.value)}><option value="">Detect from name in your request</option>{people.map(person=><option key={person.userid} value={person.userid}>{person.name} - {person.employee_code}</option>)}</select></label><div className="aster-chat-messages" ref={scroll}>

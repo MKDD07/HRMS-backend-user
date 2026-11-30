@@ -12,6 +12,27 @@
 .employee-directory {
   > .card-head { align-items: center; }
 
+  &-count-badge {
+    display: inline-grid;
+    place-items: center;
+    min-width: var(--space-6);
+    padding: var(--space-0-5) var(--space-1-5);
+    border-radius: var(--radius-button);
+    background: var(--color-gray-100);
+    color: var(--color-text-muted);
+    font-size: var(--font-xs);
+    font-weight: var(--weight-medium);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &-cards--virtual {
+    gap: 0;
+    overflow-anchor: none;
+    > .employee-directory-entry { height: var(--directory-row-height); padding-bottom: var(--space-1); }
+    .employee-directory-card { height: 100%; min-height: 0; }
+    .employee-directory-person :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
+
   &-header-summary {
     display: inline-flex;
     flex-direction: column;
@@ -44,8 +65,9 @@
     flex-wrap: wrap;
     align-items: flex-end;
     gap: var(--space-2-5);
+    > .outlined-field { flex: 1 1 130px; }
     > label { display: grid; gap: var(--space-1-5); flex: 1 1 130px; min-width: 0; font-size: var(--font-xs); color: var(--color-text-muted); }
-    select {
+    > label > select {
       box-sizing: border-box;
       width: 100%;
       height: 38px;
@@ -104,6 +126,7 @@
     padding: var(--space-3);
     margin: 0;
     border: 1px solid transparent;
+    border-inline-start-width: 3px;
     border-radius: var(--radius-input, 8px);
     background: transparent;
     color: inherit;
@@ -111,7 +134,7 @@
     text-align: left;
     white-space: normal;
     box-shadow: none;
-    &.is-selected { background: var(--color-primary-subtle); }
+    &.is-selected { background: var(--color-primary-subtle); border-inline-start-color: var(--color-primary); }
     &:is(button) {
       cursor: pointer;
       &:hover, &:active { background: transparent; transform: none; box-shadow: none; }

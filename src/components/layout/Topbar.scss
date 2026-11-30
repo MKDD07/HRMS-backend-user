@@ -55,7 +55,7 @@
     strong {
       font-family: var(--heading-font-family, var(--font-family-display, $font-family-display));
       font-size: var(--font-xl, 20px);
-      font-weight: var(--weight-bold, 600);
+          font-weight: var(--weight-semibold, 500);
       letter-spacing: -0.04em;
       color: $color-text-main;
       overflow: hidden;
@@ -97,7 +97,7 @@
     display: block;
     font-family: var(--heading-font-family, var(--font-family-display, $font-family-display));
     font-size: var(--font-3xs, 9px);
-    font-weight: var(--weight-bold, 600);
+        font-weight: var(--weight-semibold, 500);
     letter-spacing: 0.12em;
     color: var(--header-muted);
     line-height: 1.5;
@@ -217,7 +217,7 @@
         font-family: var(--heading-font-family, var(--font-family-display, $font-family-display));
         color: var(--header-ink);
         font-size: var(--font-2sm, 13px);
-        font-weight: var(--weight-bold, 600);
+            font-weight: var(--weight-semibold, 500);
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -265,7 +265,7 @@
     background: $color-surface-subtle;
 
     &>span:first-child {
-      font-weight: var(--weight-bold, 600);
+          font-weight: var(--weight-semibold, 500);
       color: var(--header-ink);
     }
   }
@@ -294,7 +294,7 @@
       font-family: var(--heading-font-family, var(--font-family-display, $font-family-display));
       font-size: var(--font-2sm, 13px);
       color: var(--header-ink);
-      font-weight: var(--weight-bold, 600);
+          font-weight: var(--weight-semibold, 500);
     }
 
     small {
@@ -359,7 +359,7 @@
     strong {
       font-family: var(--heading-font-family, var(--font-family-display, $font-family-display));
       font-size: var(--font-sm, 14px);
-      font-weight: var(--weight-bold, 600);
+          font-weight: var(--weight-semibold, 500);
       color: var(--header-ink);
     }
 

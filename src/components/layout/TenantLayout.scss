@@ -3,6 +3,8 @@
 
 .tenant-shell {
   --tenant-header-height: 82px;
+  --sidebar-width: 260px;
+  --sidebar-collapsed: 76px;
   min-height: 100vh;
   padding-top: var(--tenant-header-height);
   display: flex;
@@ -13,15 +15,28 @@
 
   .layout-content {
     flex: 1;
+    display: flex;
+    flex-direction: column;
     min-height: calc(100dvh - var(--tenant-header-height));
     margin-left: var(--sidebar-width, 260px);
     min-width: 0;
     background: $color-bg-subtle;
-    transition: margin-left var(--ease-fast, 0.2s ease);
+    transition: margin-left 180ms ease-out;
 
     &--collapsed {
       margin-left: var(--sidebar-collapsed, 76px);
     }
+  }
+}
+
+.workspace-page {
+  flex: 1;
+  min-width: 0;
+  padding-block: var(--space-4);
+  padding-inline: var(--page-padding);
+
+  @media (max-width: $breakpoint-md) {
+    padding-inline: var(--space-3);
   }
 }
 

@@ -1,3 +1,4 @@
+import { OutlinedField } from '../../components/ui/OutlinedField';
 import { ModalFrame } from '../../components/ui/Modal';
 import { OverviewWorkspace } from './OverviewWorkspace';
 import { OverviewLoading } from './OverviewLoading';
@@ -112,11 +113,11 @@ export function DashboardPage({currentUser,onNavigate,api,onShowToast}){
         },
       }}
     />
-    <div className={`overview-filter-disclosure ${filtersOpen ? 'is-open' : ''}`} inert={!filtersOpen} aria-hidden={!filtersOpen}><div className="overview-filter-disclosure-inner"><div id="dashboard-filter-panel" className="overview-filters overview-filters--compact" role="region" aria-label="Dashboard filters">
+    <div className={`overview-filter-disclosure ${filtersOpen ? 'is-open' : ''}`} inert={!filtersOpen} aria-hidden={!filtersOpen}><div className="overview-filter-disclosure-inner"><div id="dashboard-filter-panel" className="card overview-filters" role="region" aria-label="Dashboard filters">
       <div className={`overview-filter-fields ${days === 0 ? 'has-custom-range' : ''}`}>
-        {[['department','Department',data?.filters.departments],['location','Location',data?.filters.locations],['shift','Shift',data?.filters.shifts]].map(([key,label,options]) => <label key={key}><span className="overview-label-text">{label}</span><select value={filters[key]} onChange={e=>change(key,e.target.value)} aria-label={label}><option value="">All {label.toLowerCase()}s</option>{(options||[]).map(option=><option key={option.id||option} value={option.id||option}>{option.name||option}</option>)}</select></label>)}
-        <label><span className="overview-label-text">Period</span><select aria-label="Overview date range" value={days} onChange={e=>{setDays(Number(e.target.value));setFilters(old=>({...old,from:'',to:''}));}}><option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={0}>Custom range</option></select></label>
-        {days===0&&<><label><span className="overview-label-text">From</span><input aria-label="From date" type="date" max={filters.to||today} value={filters.from} onChange={e=>change('from',e.target.value)}/></label><label><span className="overview-label-text">To</span><input aria-label="To date" type="date" min={filters.from||undefined} max={today} value={filters.to} onChange={e=>change('to',e.target.value)}/></label></>}
+        {[['department','Department',data?.filters.departments],['location','Location',data?.filters.locations],['shift','Shift',data?.filters.shifts]].map(([key,label,options]) => <OutlinedField key={key} as="select" label={label} value={filters[key]} onChange={e=>change(key,e.target.value)} aria-label={label}><option value="">All {label.toLowerCase()}s</option>{(options||[]).map(option=><option key={option.id||option} value={option.id||option}>{option.name||option}</option>)}</OutlinedField>)}
+        <OutlinedField as="select" label="Period" aria-label="Overview date range" value={days} onChange={e=>{setDays(Number(e.target.value));setFilters(old=>({...old,from:'',to:''}));}}><option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={0}>Custom range</option></OutlinedField>
+        {days===0&&<><OutlinedField label="From" aria-label="From date" type="date" max={filters.to||today} value={filters.from} onChange={e=>change('from',e.target.value)}/><OutlinedField label="To" aria-label="To date" type="date" min={filters.from||undefined} max={today} value={filters.to} onChange={e=>change('to',e.target.value)}/></>}
       </div>
       <div className="overview-filter-reset"><Button size="sm" variant="fadeout" iconOnly icon={RotateCcw} aria-label="Reset dashboard filters" title="Reset filters" disabled={!Object.values(filters).some(Boolean) && days === 7} onClick={()=>{setFilters({department:'',location:'',shift:'',from:'',to:''});setDays(7);}} /></div>
     </div></div></div>

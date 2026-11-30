@@ -1,7 +1,7 @@
 @use 'color' as *;
 
 $editable: ":is(input:not(:where([type='button'], [type='checkbox'], [type='color'], [type='file'], [type='hidden'], [type='image'], [type='radio'], [type='range'], [type='reset'], [type='search'], [type='submit'])), select, textarea)";
-$special-control: ":where(.form-field *, .universal-search *, .date-range-picker *, .header-calendar-filters > label, .header-calendar-filters > label *)";
+$special-control: ":where(.form-field *, .company-login *, .universal-search *, .header-calendar-filters > label, .header-calendar-filters > label *)";
 $field-label: "label:not(:where(.form-field, .sr-only, [hidden])):has(> #{$editable}):not(:has(> :is(input, select, textarea, button) ~ :is(input, select, textarea, button)))";
 
 @mixin field-surface($background: var(--color-surface-subtle), $border-color: var(--color-border)) {

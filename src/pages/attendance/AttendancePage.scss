@@ -420,7 +420,7 @@
 }
 
 .attendance-matrix {
-  th:first-child {
+  :is(thead tr:first-child, tbody tr) > th:first-child {
     position: sticky;
     inset-inline-start: 0;
     min-width: 190px;
@@ -888,7 +888,7 @@
     thead th { height: 32px; font-size: 10px; font-weight: 400; color: $color-text-muted; background: var(--color-surface); }
     thead th[data-holiday] :is(span, small) { color: var(--color-text-muted); }
     tbody :is(th, td) { padding-block: 4px; }
-    th:first-child {
+    :is(thead tr:first-child, tbody tr) > th:first-child {
       width: 100px;
       min-width: 100px;
       text-align: start;
@@ -906,7 +906,7 @@
     tbody th { padding-left: var(--space-2, 8px); font-size: var(--font-xs, 12px); }
     tbody th strong { font-weight: 500; }
   }
-  .attendance-matrix-cell.btn {
+  .attendance-matrix-cell:is(.btn, .attendance-matrix-cell--static) {
     display: flex; align-items: center; justify-content: center;
     width: 30px; min-width: 30px; height: 30px; min-height: 30px; padding: 0;
     border: 0; border-radius: 5px; box-shadow: none; font-size: 9px; font-weight: 500;
@@ -916,17 +916,44 @@
       background: var(--color-surface-subtle);
       color: var(--color-text-muted);
     }
-    &:hover:not(:disabled) { background: $color-bg-hover; outline: 1px solid $color-border-hover; transform: none; box-shadow: none; }
+    &.btn:hover:not(:disabled) { background: $color-bg-hover; outline: 1px solid $color-border-hover; transform: none; box-shadow: none; }
   }
   .attendance-cell-empty { display: block; width: 30px; height: 30px; background: transparent; }
   .matrix-sum-val { font-size: 11px; font-variant-numeric: tabular-nums; color: $color-text-secondary; }
+  .matrix-sum-val[data-ineligible] { opacity: .45; }
   .attendance-matrix-legend { padding: 0 var(--space-4) var(--space-4); }
   > .attendance-note { padding: var(--space-3, 12px) var(--space-5, 20px); margin: 0; font-size: 11px; color: $color-text-muted; }
 }
 
 .attendance-person-content .attendance-monthly-panel {
-  .attendance-matrix th:first-child { width: 180px; min-width: 180px; }
-  .matrix-emp-row > .btn {
+  .attendance-matrix :is(thead tr:first-child, tbody tr) > th:first-child { width: 180px; min-width: 180px; }
+  .leave-allowance-grid {
+    --leave-total-width: 44px;
+    min-width: 100%;
+    border-spacing: 0;
+    thead .leave-group-heading { background: var(--leave-group-background); }
+    thead [scope='colgroup'] { font-weight: var(--weight-medium); border-bottom: 1px solid var(--color-border); white-space: nowrap; padding-inline: var(--space-2); }
+    thead tr:nth-child(2) th { min-width: 36px; text-align: center; }
+    td .attendance-matrix-cell { margin-inline: auto; }
+    .leave-slot-date time { display: grid; line-height: 1.05; gap: 2px; }
+    .leave-slot-date small { font-size: 8px; }
+    .leave-allowance-date { min-width: 96px; white-space: nowrap; }
+    :is(thead, tbody) .leave-total-cell,
+    thead [data-sticky-totals] {
+      position: sticky;
+      inset-inline-end: var(--leave-total-offset, 0px);
+      z-index: 1;
+      background: var(--color-surface-subtle);
+    }
+    :is(thead, tbody) .leave-total-cell {
+      box-sizing: border-box;
+      width: var(--leave-total-width);
+      min-width: var(--leave-total-width);
+      max-width: var(--leave-total-width);
+      > [data-ineligible] { opacity: .45; }
+    }
+  }
+  .matrix-emp-row > :is(.btn, .matrix-emp-label) {
     display: block; width: 100%; padding: var(--space-2, 8px);
     border: 0; border-radius: var(--radius-input, 6px); background: transparent;
     box-shadow: none; text-align: left; color: $color-text-main; white-space: normal;

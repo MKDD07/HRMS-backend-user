@@ -125,7 +125,7 @@ export function AppLayout({
       <div className={`layout-content ${sidebarCollapsed ? 'layout-content--collapsed' : ''}`}>
 
 
-        <main className="flex-1 p-4 md:p-6"><WorkspaceNavigationContext.Provider key={refreshVersion} value={{ onNavigate, currentUser, activePage }}>{children}</WorkspaceNavigationContext.Provider></main>
+        <main className="workspace-page"><WorkspaceNavigationContext.Provider key={refreshVersion} value={{ onNavigate, currentUser, activePage }}>{children}</WorkspaceNavigationContext.Provider></main>
       </div>
 
       {/* Punch In / Out Modal */}
@@ -235,7 +235,7 @@ export function AppLayout({
         </div>
       </Modal>
 
-      {canUsePage(currentUser,"documents") && <VaultAiLauncher key={currentUser.company_id + ":" + (currentUser.user_id || currentUser.userid)} currentUser={currentUser} onStart={() => onNavigate("documents")}/>}
+      {canUsePage(currentUser,"documents") && <VaultAiLauncher key={currentUser.company_id + ":" + (currentUser.user_id || currentUser.userid)} currentUser={currentUser} hideTrigger={activePage === "documents"} onStart={() => onNavigate("documents")}/>}
       {/* Global Toast Alerts */}
       <ToastContainer>
         {toasts.map((toast) => (

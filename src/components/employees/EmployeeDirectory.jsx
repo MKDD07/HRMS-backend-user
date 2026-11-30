@@ -1,7 +1,7 @@
 import { SectionSkeleton } from '../ui/SectionSkeleton';
 import { createPortal } from 'react-dom';
 import { ImageWithSkeleton } from "../ui/ImageWithSkeleton";
-import React, { useContext, useEffect, useState, useId } from "react";
+import React, { useContext, useEffect, useRef, useState, useId } from "react";
 import {
   Check,
   ChevronLeft,
@@ -13,6 +13,7 @@ import {
 import { profileImage } from "../../pages/employees/EmployeesPage/directoryData";
 import { useAvatarImageState } from "../../lib/avatarImage";
 import { Button } from "../ui/Button";
+import { OutlinedField } from '../ui/OutlinedField';
 import { UniversalSearch } from '../ui/UniversalSearch';
 import { TenantPanelHeader } from '../ui/TenantPanel';
 import { WorkspaceNavigationContext } from '../layout/WorkspaceNavigationContext';
@@ -85,6 +86,8 @@ export function EmployeeDirectoryPhoto({ person, size = 40 }) {
   );
 }
 /** Shared controlled directory. Parents own filters, fetching and selected-person data. */
+const VIRTUAL_ROW_HEIGHT = 72;
+
 export function EmployeeDirectory({
   employees = [],
   totalCount = employees.length,
@@ -101,6 +104,8 @@ export function EmployeeDirectory({
   controlsContainer = null,
   controlsInHeader = false,
   searchOnly = false,
+  countInSubtitle = false,
+  virtualize = true,
   headerTitle = 'Employee Directory',
   headerSubtitle,
   subtitle = "Select a person to open their complete dossier.",
@@ -128,6 +133,10 @@ export function EmployeeDirectory({
   const Row = canSelect ? "button" : "div";
   const [page, setPage] = useState(1);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const listRef = useRef(null);
+  const pendingFocus = useRef(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(432);
   const filtersId = useId();
   const [localSearch, setSearch] = useState("");
   const search = searchValue ?? localSearch;
@@ -155,20 +164,57 @@ export function EmployeeDirectory({
   const ids = filtered.map(personId).join("|");
   useEffect(() => {
     setPage(1);
+    if (listRef.current) listRef.current.scrollTop = 0;
+    setScrollTop(0);
   }, [ids]);
   const pages = Math.max(1, Math.ceil(filtered.length / limit));
   const currentPage = Math.min(page, pages);
-  const visible = filtered.slice(
-    (currentPage - 1) * limit,
-    currentPage * limit
-  );
   const design = ["list", "soft", "grid"].includes(variant) ? variant : "soft";
+  const scrollable = virtualize && !picker && design !== 'grid';
+  const windowed = scrollable && !renderActions && !renderMeta && filtered.length > 50;
+  const first = windowed ? Math.max(0, Math.min(filtered.length - 1, Math.floor(scrollTop / VIRTUAL_ROW_HEIGHT) - 4)) : 0;
+  const last = windowed ? Math.min(filtered.length, Math.ceil((scrollTop + viewportHeight) / VIRTUAL_ROW_HEIGHT) + 4) : filtered.length;
+  const visible = scrollable ? filtered.slice(first, last) : filtered.slice((currentPage - 1) * limit, currentPage * limit);
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (!windowed || !list) return;
+    const measure = () => { if (list.clientHeight) setViewportHeight(list.clientHeight); };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [windowed, loading, error]);
+
+  useEffect(() => {
+    if (pendingFocus.current == null) return;
+    const row = listRef.current?.querySelector(`[data-directory-index="${pendingFocus.current}"] button`);
+    if (row) { row.focus({ preventScroll: true }); pendingFocus.current = null; }
+  });
+
+  function moveRowFocus(event, index) {
+    const direction = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+    if (!windowed || !direction) return;
+    let next = index + direction;
+    while (filtered[next]?.plan_locked) next += direction;
+    const list = listRef.current;
+    if (!filtered[next] || !list) return;
+    event.preventDefault();
+    const row = list.querySelector(`[data-directory-index="${next}"] button`);
+    if (row) { row.focus(); return; }
+    pendingFocus.current = next;
+    list.scrollTop = next * VIRTUAL_ROW_HEIGHT;
+    setScrollTop(list.scrollTop);
+  }
   const inlineActions = actionsPlacement === "inline" && design !== "grid";
   const filterCount = toolbar
-    ? flattenControls(toolbar).filter(child => React.isValidElement(child) && child.type === "select" && child.props.value).length
+    ? flattenControls(toolbar).filter(child => React.isValidElement(child) && (child.type === "select" || (child.type === OutlinedField && child.props.as === "select")) && child.props.value).length
     : Number(Boolean(department));
   const description = headerSubtitle ?? (canSelect ? subtitle : undefined);
   const countLabel = `${filtered.length === totalCount ? totalCount : `${filtered.length} of ${totalCount}`} ${totalCount === 1 ? "employee" : "employees"}`;
+
+  const heading = !countInSubtitle ? <>{headerTitle}<span className="employee-directory-count-badge" aria-live="polite" aria-label={loading || error ? undefined : countLabel}>{loading || error ? '—' : filtered.length}</span></> : headerTitle;
+  const headerDescription = countInSubtitle && !searchOnly ? <span aria-live="polite">{loading ? 'Loading employees' : error ? 'Employee count unavailable' : countLabel}</span> : description;
   const searchControls = hideSearch ? null : (<div className="employee-directory-search-line">
           {toolbar ? (
             flattenControls(toolbar)
@@ -185,7 +231,7 @@ export function EmployeeDirectory({
             <UniversalSearch
               id={`search-outlined-${filtersId}`} className="employee-directory-universal-search" scope="employee-directory" variant="outlined"
               label={picker ? "Search people or teams" : "Search employees"}
-              placeholder={picker ? "Type a name or team..." : "Search employees..."}
+              placeholder={picker ? "Type a name or team..." : "Search name, email or ID..."}
               autoFocus={picker}
               value={search}
               onChange={setSearch} icon={Search} shortcut={picker ? undefined : "k"} showKeyboardHint={false}
@@ -210,10 +256,10 @@ export function EmployeeDirectory({
       aria-label={typeof headerTitle === "string" ? headerTitle : "Employee Directory"}
       aria-busy={loading}
     >
-      {controlsInHeader ? <TenantPanelHeader title={headerTitle} icon={Users} subtitle={description} controls={<>{!searchOnly && headerSummary}{headerAction}{searchControls}</>} /> : !hideHeader && <TenantPanelHeader
-        icon={Users} title={headerTitle}
-        subtitle={description}
-        controls={<>{!searchOnly && headerSummary}{headerAction}{openDirectory && navigation?.activePage !== 'employees' && <Button className="employee-directory-open" variant="outline" viewAll aria-label="Open Employee Directory" title="Open Employee Directory" onClick={openDirectory} />}</>}
+      {controlsInHeader ? <TenantPanelHeader title={heading} subtitle={headerDescription} controls={<>{headerAction}{searchControls}</>} /> : !hideHeader && <TenantPanelHeader
+        title={heading}
+        subtitle={headerDescription}
+        controls={(headerAction || (openDirectory && navigation?.activePage !== 'employees')) && <>{headerAction}{openDirectory && navigation?.activePage !== 'employees' && <Button className="employee-directory-open" variant="outline" viewAll aria-label="Open Employee Directory" title="Open Employee Directory" onClick={openDirectory} />}</>}
       />}
       {loading && <span className="sr-only" role="status">Loading employee directory</span>}
       {headerExtra && (
@@ -330,8 +376,9 @@ export function EmployeeDirectory({
           {picker ? search.trim() ? "No matches. Try another name or team." : "Type to find a colleague or team." : "No employees match this selection."}
         </div>
       ) : (
-        <div className="employee-directory-cards" role="list" aria-label="Employees">
-          {visible.map((person) => {
+        <div className={`employee-directory-cards${windowed ? ' employee-directory-cards--virtual' : ''}`} ref={listRef} onScroll={windowed ? event => setScrollTop(event.currentTarget.scrollTop) : undefined} style={windowed ? { '--directory-row-height': `${VIRTUAL_ROW_HEIGHT}px` } : undefined} role="list" aria-label="Employees">
+          {windowed && first > 0 && <div aria-hidden="true" style={{ height: first * VIRTUAL_ROW_HEIGHT, flexShrink: 0 }} />}
+          {visible.map((person, index) => {
             const status = getStatus?.(person);
             const selected = multi
               ? selectedIds.includes(personId(person))
@@ -346,6 +393,9 @@ export function EmployeeDirectory({
                 key={personId(person)}
                 {...entryProps}
                 role="listitem"
+                data-directory-index={windowed ? first + index : undefined}
+                aria-posinset={windowed ? first + index + 1 : undefined}
+                aria-setsize={windowed ? filtered.length : undefined}
               >
                 <Row
                   className={`employee-directory-card ${
@@ -355,6 +405,7 @@ export function EmployeeDirectory({
                   title={person.plan_locked ? "Outside current plan capacity" : undefined}
                   aria-pressed={canSelect ? selected : undefined}
                   type={canSelect ? "button" : undefined}
+                  onKeyDown={windowed && canSelect ? event => moveRowFocus(event, first + index) : undefined}
                   onClick={canSelect ? () =>
                     multi ? onToggle(personId(person)) : onSelect(person)
                   : undefined}
@@ -404,10 +455,11 @@ export function EmployeeDirectory({
               </div>
             );
           })}
+          {windowed && last < filtered.length && <div aria-hidden="true" style={{ height: (filtered.length - last) * VIRTUAL_ROW_HEIGHT, flexShrink: 0 }} />}
         </div>
       )}</SectionSkeleton>
-      {loading&&<footer aria-hidden="true"><span className="skeleton directory-skeleton-count"/><div><span className="skeleton directory-skeleton-control"/><span className="skeleton directory-skeleton-count"/><span className="skeleton directory-skeleton-control"/></div></footer>}
-      {!picker && !loading && !error && filtered.length > 0 && (
+      {loading && !scrollable && !picker && <footer aria-hidden="true"><span className="skeleton directory-skeleton-count"/><div><span className="skeleton directory-skeleton-control"/><span className="skeleton directory-skeleton-count"/><span className="skeleton directory-skeleton-control"/></div></footer>}
+      {!picker && !scrollable && !loading && !error && filtered.length > 0 && (
         <footer>
           <span>
             {(currentPage - 1) * limit + 1}–

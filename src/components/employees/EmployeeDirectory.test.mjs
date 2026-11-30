@@ -17,12 +17,12 @@ try {
       const render = props => renderToStaticMarkup(<EmployeeDirectory employees={employees} {...props} />);
       const single = render({ selectedId: 'user-1', onSelect() {} });
       assert.equal((single.match(/aria-pressed="true"/g) || []).length, 1);
-      assert.equal((single.match(/class="[^"]*employee-directory-card(?: |")/g) || []).length, 12);
-      assert.match(single, /1.12 of 13/);
+      assert.equal((single.match(/class="[^"]*employee-directory-card(?: |")/g) || []).length, 13);
+      assert.match(single, /employee-directory-count-badge/);
       assert.ok(single.includes('Search employees'));
       assert.ok(single.includes('aria-expanded="false"'));
       assert.ok(single.includes('role="list"'));
-      assert.equal((single.match(/role="listitem"/g) || []).length, 12);
+      assert.equal((single.match(/role="listitem"/g) || []).length, 13);
       assert.doesNotMatch(single, /employee-directory-card[^"]*btn/);
       const locked = render({employees:[{userid:'locked',first_name:'Locked',plan_locked:true}],onSelect(){},renderActions:()=> <button>Grant access</button>});
       assert.match(locked,/is-plan-locked/);

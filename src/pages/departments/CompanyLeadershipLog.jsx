@@ -1,6 +1,6 @@
 import { SectionSkeleton } from '../../components/ui/SectionSkeleton';
 import React, { useState } from 'react';
-import { COMPANY_ROLES } from '../../../shared/companyLeadership.mjs';
+import { companyLeadershipRoles } from '../../../shared/companyLeadership.mjs';
 import { TenantPanel } from '../../components/ui/TenantPanel';
 import { Button } from '../../components/ui/Button';
 const dateOf = value => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
@@ -17,7 +17,7 @@ export function CompanyLeadershipLog({ rows, people, loading, error, onRefresh }
       const after = row.details.after?.companyLeadership?.[finalized ? 'finalized' : 'draft'];
       const previous = finalized ? before?.roles || {} : before || {};
       const next = finalized ? after?.roles || {} : after || {};
-      const changed = COMPANY_ROLES.filter(role => (previous[role] || '') !== (next[role] || ''));
+      const changed = companyLeadershipRoles(previous, next).filter(role => (previous[role] || '') !== (next[role] || '') || Object.hasOwn(previous, role) !== Object.hasOwn(next, role));
       return <article key={row.audit_id}><strong>{finalized ? 'Assignments finalized' : 'Draft saved'}</strong><small>{new Date(row.created_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit' })} · {name(row.actor_id)}</small>{changed.map(role => <p key={role}><b>{role}</b> · {name(previous[role])} → {name(next[role])}</p>)}{!changed.length && <p>No assignment changes.</p>}</article>;
     })}</section>)}</SectionSkeleton></div>
   </TenantPanel>;

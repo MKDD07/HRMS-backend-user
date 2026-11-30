@@ -93,6 +93,19 @@ async function request(endpoint, options = {}) {
   }
 }
 
+async function readAttendanceRegister(endpoint, idKey) {
+  const records = [];
+  const separator = endpoint.includes('?') ? '&' : '?';
+  for (let offset = 0; ; offset += 200) {
+    const result = await request(endpoint + separator + 'offset=' + offset);
+    if (result?.success === false || !Array.isArray(result?.data)) throw new Error(result?.message || 'The register is unavailable.');
+    const batch = result.data;
+    if (offset && batch.length && batch[0][idKey] === records[0][idKey]) throw new Error('The connected API does not support report pagination.');
+    records.push(...batch);
+    if (batch.length < 200) return { success: true, data: records };
+  }
+}
+
 export const hrmsApi = {
   // --------------------------------------------------------------------------
   // AUTHENTICATION
@@ -312,8 +325,9 @@ export const hrmsApi = {
     return companyRequest('/attendance/schedule', { token: getAuthToken() });
   },
 
-  async getAttendance(userid, date, { liveOnly = false } = {}) {
+  async getAttendance(userid, date, { liveOnly = false, allRecords = false } = {}) {
     const q = userid ? `?userid=${encodeURIComponent(userid)}` : '';
+    if (allRecords) return readAttendanceRegister('/get-attendance' + q, 'attendance_id');
     const res = await request(`/get-attendance${q}`);
     if (res?.success === false || !Array.isArray(res?.data)) {
       if (liveOnly) throw new Error(res?.message || 'Attendance is unavailable.');
@@ -715,7 +729,7 @@ export const hrmsApi = {
   // --------------------------------------------------------------------------
   // LEAVES MANAGEMENT
   // --------------------------------------------------------------------------
-  async getLeaves(userid, { liveOnly = false } = {}) {
+  async getLeaves(userid, { liveOnly = false, allRecords = false } = {}) {
     if (!userid) {
       const { data: people } = await this.getAllUsers({ liveOnly: true });
       const ids = [...new Set(people.map(person => person.userid).filter(Boolean))];
@@ -724,13 +738,14 @@ export const hrmsApi = {
       await Promise.all(Array.from({ length: Math.min(6, ids.length) }, async () => {
         while (next < ids.length) {
           const index = next++;
-          const result = await this.getLeaves(ids[index], { liveOnly: true });
+          const result = await this.getLeaves(ids[index], { liveOnly: true, allRecords });
           results[index] = result.data.map(leave => ({ ...leave, userid: leave.userid || ids[index] }));
         }
       }));
       return { success: true, data: results.flat() };
     }
-    const result = await request('/get-leave?userid=' + encodeURIComponent(userid));
+    const endpoint = '/get-leave?userid=' + encodeURIComponent(userid);
+    const result = allRecords ? await readAttendanceRegister(endpoint, 'leave_id') : await request(endpoint);
     if (result?.success === false || !Array.isArray(result?.data)) {
       if (liveOnly) throw new Error(result?.message || 'Leave records are unavailable.');
       return { success: true, data: [] };

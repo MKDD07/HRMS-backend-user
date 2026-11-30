@@ -1,4 +1,3 @@
-import { canUseDashboard } from '../../../shared/dashboardAccess.mjs';
 import { Button } from '../ui/Button';
 import React, { useState, useEffect, useRef } from 'react';
 import { RefreshCw, Menu, Search, LogOut, ChevronDown, CalendarDays, X, ArrowUpRight, Users, PanelLeftClose } from 'lucide-react';
@@ -103,7 +102,6 @@ export function Topbar({
       </div>
 
       <div className="tenant-topbar__actions">
-        {canUseDashboard(currentUser) && <Button type="button" variant="outline" size="sm" title="Open component snippet library" onClick={() => onNavigate?.('search-design')}>Snippets</Button>}
         <div id="header-date-greeting" className="tenant-topbar__date">
           <span>{greeting}</span>
           <time dateTime={`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`}><CalendarDays size={13} />{now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</time>

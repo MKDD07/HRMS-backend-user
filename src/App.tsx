@@ -1,5 +1,4 @@
 import { MailPage } from './pages/mail/MailPage';
-import { SearchDesignPage } from './pages/settings/SearchDesignPage';
 import { CalendarPanel } from './components/layout/HeaderCalendar';
 import { DepartmentsPage } from './pages/departments/DepartmentsPage';
 import { RegularizationPage } from './pages/departments/RegularizationPage';
@@ -41,7 +40,7 @@ export default function App() {
   const [selectedEmployeeId, setSelectedEmployeeId] = useState(null);
   const [currentUser, setCurrentUser] = useState(null);
   const resolvedPage = requestedPage === 'hierarchy' ? 'departments' : requestedPage;
-  const activePage = (resolvedPage === 'search-design' && canUseDashboard(currentUser) || canUsePage(currentUser, resolvedPage)) ? resolvedPage : currentUser?.dashboard_pages?.[0] || 'appraisals';
+  const activePage = canUsePage(currentUser, resolvedPage) ? resolvedPage : currentUser?.dashboard_pages?.[0] || 'appraisals';
   const [allUsers, setAllUsers] = useState([]);
   const [todaysAttendance, setTodaysAttendance] = useState(null);
   const [toasts, setToasts] = useState([]);
@@ -215,7 +214,6 @@ export default function App() {
       toasts={toasts}
       onDismissToast={dismissToast}
     >
-      {activePage === 'search-design' && <SearchDesignPage currentUser={currentUser} onNavigate={setActivePage} />}
       {activePage === 'dashboard' && (
         <DashboardPage
           currentUser={currentUser}
@@ -255,8 +253,6 @@ export default function App() {
         <AttendancePage
           currentUser={currentUser}
           api={hrmsApi}
-          todaysAttendance={todaysAttendance}
-          onPunchAttendance={handlePunchAttendance}
           onShowToast={showToast}
         />
       )}
@@ -342,6 +338,8 @@ export default function App() {
       {activePage === 'reports' && (
         <ReportsPage
           currentUser={currentUser}
+          onNavigate={setActivePage}
+          onShowToast={showToast}
         />
       )}
 

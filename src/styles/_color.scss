@@ -1,13 +1,13 @@
 // ============================================================================
 // PulseHRMS Color Tokens & Variables
-// Clean White-Based Theme with #27292C Primary Palette
+// White surfaces with an orange primary palette
 // ============================================================================
 
-// Primary Brand & Accents (#27292C Base)
-$color-primary: #27292c;
-$color-primary-dark: #1a1b1d;
-$color-primary-light: #484b50;
-$color-primary-subtle: #f1f2f4;
+// Primary brand and accents
+$color-primary: #ff5a1f;
+$color-primary-dark: #b83a0e;
+$color-primary-light: #ff814f;
+$color-primary-subtle: #fff0e9;
 
 // Surface & Background (Pure White Based)
 $color-surface: #ffffff;
@@ -19,19 +19,29 @@ $color-bg-alt: #fafafa;
 $color-bg-hover: #f3f4f6;
 $color-bg-secondary: #eaedf0;
 
-// Text & Typography (#27292C Main Text)
-$color-text: #27292c;
-$color-text-main: #27292c;
-$color-text-dark: #151617;
-$color-text-primary: #27292c;
-$color-text-secondary: #373b41;
-$color-text-muted: #4b4f56;
-$color-text-subtle: #8a919a;
-$color-text-caption: #a1a7b0;
-$color-text-disabled: #cbd0d6;
-$color-text-accent: #27292c;
-$color-text-link: #2b569a;
-$color-text-link-hover: #1b3a6b;
+// ==========================================
+// Text & Typography (Refined Cool Slate)
+// ==========================================
+
+// Core Hierarchy (WCAG AAA / AA Compliant on #FFFFFF)
+$color-text-dark:       #111315; // Display titles, hero headings (18.6:1)
+$color-text-primary:    #27292c; // Your original anchor: main body text (14.6:1)
+$color-text-secondary:  #4c525a; // Subtitles, lead text, table headers (7.8:1)
+$color-text-muted:      #6c737d; // Captions, timestamps, helper text (4.7:1 - AA safe)
+
+// Low-Emphasis & Non-Critical UI
+$color-text-subtle:     #8e96a0; // Placeholders, decorative metadata (3.0:1)
+$color-text-caption:    #6c737d; // Alias to muted so captions remain readable
+$color-text-disabled:   #c4cad2; // Disabled inputs & inactive controls
+
+// Interactive & Emphasis
+$color-text-accent:     #1e40af; // Distinct brand/highlight emphasis (or tie to link)
+$color-text-link:       #2563eb; // Modern, crisp royal blue (5.1:1)
+$color-text-link-hover: #1d4ed8; // Deeper active/hover blue (6.7:1)
+
+// Legacy / Base Aliases
+$color-text:            $color-text-primary;
+$color-text-main:       $color-text-primary;
 
 // Borders & Dividers
 $color-border: #e6e8eb;
@@ -78,7 +88,7 @@ $shadow-md: 0 4px 14px rgba(39, 41, 44, 0.07);
 $shadow-lg: 0 8px 24px rgba(39, 41, 44, 0.1);
 $shadow-xl: 0 20px 60px rgba(39, 41, 44, 0.14);
 
-:root {
+@mixin emit-color-tokens {
   --color-slate-50: #f8fafc;
   --color-slate-100: #f1f5f9;
   --color-slate-200: #e2e8f0;
@@ -110,6 +120,7 @@ $shadow-xl: 0 20px 60px rgba(39, 41, 44, 0.14);
   --color-primary-subtle: #{$color-primary-subtle};
   --color-surface: #{$color-surface};
   --color-surface-subtle: #{$color-surface-subtle};
+  --color-form-surface: #f2f3f4;
   --color-text: #{$color-text};
   --color-text-secondary: #{$color-text-secondary};
   --color-text-muted: #{$color-text-muted};

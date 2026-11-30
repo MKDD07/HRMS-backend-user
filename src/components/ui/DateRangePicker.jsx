@@ -1,4 +1,5 @@
 import React from 'react';
+import { OutlinedField } from './OutlinedField';
 import './DateRangePicker.scss';
 
 /** Dates use YYYY-MM-DD strings. Pass allowEmpty for open-ended ranges. */
@@ -20,9 +21,8 @@ export function DateRangePicker({
 
   return (
     <div className="date-range-picker" role="group" aria-label={label}>
-      <label>
-        <span>From</span>
-        <input
+        <OutlinedField
+          label="From"
           type="date"
           value={from}
           min={min}
@@ -30,10 +30,8 @@ export function DateRangePicker({
           disabled={disabled}
           onChange={event => update(event, 'from')}
         />
-      </label>
-      <label>
-        <span>To</span>
-        <input
+        <OutlinedField
+          label="To"
           type="date"
           value={to}
           min={from && (!min || from > min) ? from : min}
@@ -41,7 +39,6 @@ export function DateRangePicker({
           disabled={disabled}
           onChange={event => update(event, 'to')}
         />
-      </label>
     </div>
   );
 }

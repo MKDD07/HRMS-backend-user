@@ -6,6 +6,55 @@
   .operations-rating { display: flex; align-items: center; gap: var(--space-3); max-width: 32rem; margin-block: var(--space-2); progress { flex: 1; accent-color: var(--color-primary); } }
   .operations-written { margin-top: var(--space-3); padding: var(--space-3); background: var(--color-primary-subtle); border-radius: var(--radius-input); white-space: pre-wrap; }
 }
+
+.analytics-workspace {
+  > .card { margin: 0; }
+
+  .analytics-report-layout.workspace-grid {
+    --workspace-grid-gap: var(--space-5);
+    margin: 0;
+
+    > .card { margin: 0; grid-column: 1 / -1; }
+  }
+
+  .analytics-filter-grid {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .analytics-save-view {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--space-2);
+
+    > .outlined-field { flex: 1 1 10rem; }
+    > .btn { min-height: var(--space-10); }
+  }
+
+  .analytics-report .operations-trend { padding: var(--space-5); }
+  .analytics-report .operations-trend + .operations-trend { border-top: 1px solid var(--color-border); }
+
+  @media (width > 1100px) {
+    .analytics-report-layout.workspace-grid {
+      > .analytics-date-range { grid-column: 9 / -1; grid-row: 1; }
+      > .analytics-report { grid-column: 1 / span 8; grid-row: 1; }
+    }
+  }
+
+  @media (max-width: 900px) {
+    .analytics-report .operations-trend { padding: var(--space-2); }
+  }
+}
+
+#root .analytics-date-range .outlined-field {
+  --analytics-field-text: color-mix(in srgb, var(--color-text) 80%, transparent);
+
+  > label,
+  .outlined-field__control > :is(input, select) { color: var(--analytics-field-text); }
+
+  input::placeholder { color: var(--analytics-field-text); opacity: 1; }
+}
 .operations-dialog {
   .operations-question { display: grid; grid-template-columns: 1fr 10rem auto; align-items: end; gap: var(--space-3); margin-block: var(--space-4); }
   .operations-answer { display: grid; gap: var(--space-2); margin-block: var(--space-4); }

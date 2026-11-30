@@ -838,7 +838,15 @@ async function handle(request, env, ctx) {
       const leaves=await rows(db,`SELECT * FROM leave_requests WHERE company_id=? ${employee?'AND employee_id=?':''} AND start_date<? AND end_date>=? AND status='Approved'`,employee?[actor.company_id,employee,end,start]:[actor.company_id,end,start]);
       return attendanceSummary(records,leaves,employee,year,month,new Date(Date.now()+330*60000).toISOString().slice(0,10));
     }
-    return rows(db, `SELECT * FROM ${listTable} WHERE company_id=? ${employee ? 'AND employee_id=?' : ''} LIMIT 200`, employee ? [actor.company_id, employee] : [actor.company_id]);
+    const args = employee ? [actor.company_id, employee] : [actor.company_id];
+    const scope = `FROM ${listTable} WHERE company_id=? ${employee ? 'AND employee_id=?' : ''}`;
+    if (filters.offset !== undefined) {
+      const offset = Number(filters.offset);
+      if (!Number.isSafeInteger(offset) || offset < 0) fail('Invalid report offset.');
+      const order = { attendance: 'date DESC, attendance_id', leave_requests: 'start_date DESC, leave_id', payroll: 'period DESC, payroll_id' }[listTable];
+      return rows(db, `SELECT * ${scope} ORDER BY ${order} LIMIT 200 OFFSET ?`, [...args, offset]);
+    }
+    return rows(db, `SELECT * ${scope} LIMIT 200`, args);
   }
   if (path === '/api/v1/documents' || path.startsWith('/api/v1/documents/')) return documentHandle({ request, env, db, actor, url, path, method });
   if (path === '/api/v1/get-user-notification') {

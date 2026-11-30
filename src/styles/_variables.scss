@@ -9,14 +9,14 @@ $font-family-display: 'Google Sans', 'Google Sans Text', -apple-system, BlinkMac
 $font-family-nav: 'Google Sans Text', 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 $font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-:root {
+@mixin emit-layout-tokens {
   /* Core colors */
   --text-color: 23 23 23;
   --highlight-color: 255 221 191;
   --background-color: 255 255 255;
   --button-bg: 23 23 23;
   --button-bg-gradient: #171717;
-  --button-primary-gradient: linear-gradient(135deg, var(--color-gray-700), var(--color-gray-900) 50%, var(--color-gray-950));
+  --button-primary-gradient: linear-gradient(135deg, var(--color-primary-light), var(--color-primary) 50%);
   --button-text-color: 255 255 255;
   --focus-outline-color: 11 97 205;
   --shadow-color: 168 232 226;
@@ -180,6 +180,7 @@ $font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monosp
   --button-text: var(--button-text-color);
   --weight-normal: 400;
   --weight-medium: 500;
+  --weight-semibold: 500;
   --weight-bold: 700;
 
   --ease-nav: 0.5s cubic-bezier(0.6, 0, 0.4, 1);
@@ -219,25 +220,27 @@ $font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monosp
   --title-xl: clamp(var(--space-12), 7.813vw, var(--space-20));
 }
 
-@media screen and (min-width: 768px) {
-  :root {
-    --heading-1: var(--space-12);
-    --heading-2: var(--space-7-5);
-    --heading-3: var(--space-6);
-    --heading-4: var(--space-5-5);
-    --heading-5: var(--space-4-5);
-    --heading-6: var(--space-4);
+@mixin emit-responsive-tokens {
+  @media screen and (min-width: 768px) {
+    :root {
+      --heading-1: var(--space-12);
+      --heading-2: var(--space-7-5);
+      --heading-3: var(--space-6);
+      --heading-4: var(--space-5-5);
+      --heading-5: var(--space-4-5);
+      --heading-6: var(--space-4);
+    }
   }
-}
 
-@media screen and (min-width: 1024px) {
-  :root {
-    --title-lg: clamp(var(--space-12), 4.73vw, var(--space-23));
-    --title-xl: clamp(var(--space-20), 6.737vw, var(--space-32));
-    --heading-1: var(--space-14);
-    --heading-2: var(--space-9);
-    --heading-3: var(--space-7-5);
-    --heading-4: var(--space-6);
-    --heading-5: var(--space-5);
+  @media screen and (min-width: 1024px) {
+    :root {
+      --title-lg: clamp(var(--space-12), 4.73vw, var(--space-23));
+      --title-xl: clamp(var(--space-20), 6.737vw, var(--space-32));
+      --heading-1: var(--space-14);
+      --heading-2: var(--space-9);
+      --heading-3: var(--space-7-5);
+      --heading-4: var(--space-6);
+      --heading-5: var(--space-5);
+    }
   }
 }

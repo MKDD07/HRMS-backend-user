@@ -5,8 +5,9 @@ import { ModalFrame } from '../../components/ui/Modal';
 import { EmployeeDirectory } from '../../components/employees/EmployeeDirectory';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LiveEmployeeDossier } from './EmployeesPage/LiveEmployeeDossier';
-import { ArrowDownAZ, Building2, Check, ChevronLeft, ChevronRight, Download, LayoutGrid, List, LoaderCircle, MapPin, Plus, RefreshCw, Search, Users, UserCheck, X, AlertCircle } from 'lucide-react';
+import { ArrowDownAZ, ArrowDownZA, Building2, Check, Clock3, ChevronLeft, ChevronRight, Download, LayoutGrid, List, LoaderCircle, MapPin, Plus, RefreshCw, Search, Users, UserCheck, X, AlertCircle } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
+import { OutlinedField } from '../../components/ui/OutlinedField';
 import { TenantHeader } from '../../components/ui/TenantHeader';
 import './EmployeesPage.scss';
 import { currentPresence } from './EmployeesPage/directoryData';
@@ -129,7 +130,7 @@ export function EmployeesPage({ api, onSelectEmployee, onShowToast, onNavigate }
   const locations = useMemo(() => uniqueValues(employees, 'work_location'), [employees]);
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return employees.filter(person => (!department || person.department === department) && (!status || presence[person.userid] === status) && [nameOf(person), person.userid, person.email, person.designation, person.department].some(value => String(value || '').toLowerCase().includes(query)))
+    return employees.filter(person => (!department || person.department === department) && (!status || presence[person.userid] === status) && [nameOf(person), person.userid, person.employee_code, person.email, person.designation, person.department].some(value => String(value || '').toLowerCase().includes(query)))
       .sort((a, b) => nameOf(a).localeCompare(nameOf(b)) * (sort === 'asc' ? 1 : -1));
   }, [employees, search, department, status, sort, presence]);
   const activePerson = filtered.find(person => person.userid === selected?.userid) || filtered[0] || null;
@@ -171,7 +172,7 @@ export function EmployeesPage({ api, onSelectEmployee, onShowToast, onNavigate }
       <SectionSkeleton loading={loading}>{loading ? <EmployeeProfileSkeleton /> : activePerson ? <LiveEmployeeDossier person={activePerson} api={api} presence={presenceOf(activePerson)} onShowToast={onShowToast} onUpdated={updated=>setEmployees(rows=>rows.map(row=>row.userid===updated.userid?{...row,...updated}:row))} /> : <div className="people-empty"><Users size={30} /><h3>No employee selected</h3><p>Select a person from the directory to view their dossier.</p></div>}</SectionSkeleton>
     </section>
     <EmployeeDirectory employees={filtered} totalCount={employees.length} selectedId={activePerson?.userid} onSelect={setSelected} getStatus={presenceOf} loading={loading} error={error} onRefresh={loadUsers}
-      toolbar={<><input aria-label="Search employees" placeholder="Search name, email or ID..." value={search} onChange={event => setSearch(event.target.value)} /><select aria-label="Filter department" value={department} onChange={event => setDepartment(event.target.value)}><option value="">All departments</option>{departments.map(item => <option key={item}>{item}</option>)}</select><select aria-label="Filter attendance" value={status} onChange={event => setStatus(event.target.value)}><option value="">All attendance</option>{statuses.map(item => <option key={item}>{item}</option>)}</select><Button size="sm" variant="outline" aria-label="Toggle employee sort order" onClick={() => setSort(sort === 'asc' ? 'desc' : 'asc')}>{sort === 'asc' ? 'A-Z' : 'Z-A'}</Button>{hasFilters && <Button size="sm" variant="fadeout" onClick={clearFilters}>Clear filters</Button>}</>} />
+      toolbar={<><input aria-label="Search employees" placeholder="Search name, email or ID..." value={search} onChange={event => setSearch(event.target.value)} /><OutlinedField as="select" aria-label="Filter by department" icon={Building2} value={department} onChange={event => setDepartment(event.target.value)}><option value="">All departments</option>{departments.map(item => <option key={item}>{item}</option>)}</OutlinedField><OutlinedField as="select" aria-label="Filter by attendance" icon={Clock3} value={status} onChange={event => setStatus(event.target.value)}><option value="">All attendance</option>{statuses.map(item => <option key={item}>{item}</option>)}</OutlinedField><Button size="sm" variant="outline" iconOnly icon={sort === 'asc' ? ArrowDownAZ : ArrowDownZA} aria-label={sort === 'asc' ? 'Sort employees Z to A' : 'Sort employees A to Z'} title={sort === 'asc' ? 'Sort Z to A' : 'Sort A to Z'} onClick={() => setSort(sort === 'asc' ? 'desc' : 'asc')} />{hasFilters && <Button size="sm" variant="fadeout" onClick={clearFilters}>Clear filters</Button>}</>} />
     </div>
     <div className="people-footnote"><Check size={13} />Directory totals reflect the employee records available from your connected service.</div>
     {adding && <AddPerson api={api} onClose={() => setAdding(false)} onCreated={() => { setAdding(false); clearFilters(); loadUsers(); onShowToast?.({ type: 'success', title: 'Employee added', message: 'The employee record was saved successfully.' }); }} />}

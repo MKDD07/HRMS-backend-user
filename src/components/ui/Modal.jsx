@@ -45,7 +45,7 @@ export const ModalFrame = forwardRef(function ModalFrame({ children, size = 'lg'
 });
 
 /** Controlled modal with native focus trapping and stacked Escape handling. */
-export function Modal({ isOpen, onClose, title, subtitle, children, footer, size = 'md', className = '', busy = false, closeOnBackdrop = true, closeOnEscape = true }) {
+export function Modal({ isOpen, onClose, title, subtitle, children, footer, size = 'md', className = '', busy = false, closeOnBackdrop = true, closeOnEscape = true, showClose = true, groupContent = false }) {
   const ref = useRef(null);
   const titleId = useId(), subtitleId = useId();
   useEffect(() => {
@@ -60,6 +60,10 @@ export function Modal({ isOpen, onClose, title, subtitle, children, footer, size
   }, [isOpen]);
   if (!isOpen) return null;
   const close = () => { if (!busy) onClose?.(); };
+  const content = <>
+    <header className="modal__header"><div><h2 className="modal__title" id={titleId}>{title}</h2>{subtitle && <p id={subtitleId}>{subtitle}</p>}</div>{showClose && <Button variant="fadeout" iconOnly size="sm" className="modal__close" icon={X} aria-label="Close modal" disabled={busy} onClick={close} />}</header>
+    {children != null && <div className="modal__body">{children}</div>}
+  </>;
   return <ModalFrame ref={ref} size={size} className={`universal-modal--controlled ${className}`} aria-labelledby={titleId} aria-describedby={subtitle ? subtitleId : undefined} onCancel={event => {
     event.preventDefault();
     if (closeOnEscape) close();
@@ -68,8 +72,7 @@ export function Modal({ isOpen, onClose, title, subtitle, children, footer, size
     const bounds = event.currentTarget.getBoundingClientRect();
     if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) close();
   }}>
-    <header className="modal__header"><div><h2 className="modal__title" id={titleId}>{title}</h2>{subtitle && <p id={subtitleId}>{subtitle}</p>}</div><Button variant="fadeout" iconOnly size="sm" className="modal__close" icon={X} aria-label="Close modal" disabled={busy} onClick={close} /></header>
-    <div className="modal__body">{children}</div>
+    {groupContent ? <div className="modal__content">{content}</div> : content}
     {footer && <footer className="modal__footer">{footer}</footer>}
   </ModalFrame>;
 }

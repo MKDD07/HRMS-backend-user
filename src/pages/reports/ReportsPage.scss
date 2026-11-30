@@ -1,0 +1,14 @@
+.reports-workspace {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-5);
+
+  .report-detail { display: grid; gap: var(--space-5); min-width: 0; }
+  .report-preview { margin: 0; }
+  .report-preview .workspace-filters { align-items: end; }
+  .report-table { overflow-x: auto; }
+  .report-pagination { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
+  .attendance-console { width: 100%; max-width: none; margin: 0; padding: 0; }
+  .reports-attendance-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+}

@@ -69,7 +69,7 @@ function WorkflowPerson({ person, caption, fallbackName = 'Employee' }) {
   );
 }
 
-export function WorkflowInbox({ currentUser, people = [], initialKind = 'attendance', requestKind, initialDate = '', showHeading = !requestKind }) {
+export function WorkflowInbox({ currentUser, people = [], initialKind = 'attendance', requestKind, initialDate = '', showHeading = !requestKind, tabsVariant = 'segmented' }) {
   const isAdmin = currentUser?.role === 'company_admin';
   const [view,setView] = useState('mine');
   const [offset,setOffset] = useState(0);
@@ -207,7 +207,7 @@ export function WorkflowInbox({ currentUser, people = [], initialKind = 'attenda
   return <div className="wf-inbox">
     {showHeading && <div className="wf-intro"><div><h2>Requests & approvals</h2><p>Manage requests and approval activity.</p></div></div>}
     <div className="wf-inbox-toolbar">
-      <ViewTabs label="Request views" tabs={tabs} value={view} onChange={changeView} disabled={busy} />
+      <ViewTabs variant={tabsVariant} label="Request views" tabs={tabs} value={view} onChange={changeView} disabled={busy} />
       <Button onClick={() => { setPreview(null); setShowForm(value => !value); }} disabled={busy} aria-expanded={showForm} variant={showForm ? 'outline' : 'colored'} icon={showForm ? undefined : Send}>
         {showForm ? 'Cancel request' : requestKind ? 'New correction' : 'New request'}
       </Button>
